@@ -26,7 +26,7 @@ postgres = [
 ]
 dev = [
   "fastapi>=0.115",
-  "httpx>=0.27",
+  "httpx>=0.29.0",
   "mypy>=1.13",
   "pytest>=8.3",
   "ruff>=0.8",
