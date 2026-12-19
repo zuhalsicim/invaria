@@ -19,7 +19,7 @@ dependencies = [
 [project.optional-dependencies]
 api = [
   "fastapi>=0.115",
-  "uvicorn>=0.32",
+  "uvicorn>=0.56.0",
 ]
 postgres = [
   "psycopg[binary]>=3.2",
@@ -31,7 +31,7 @@ dev = [
   "pytest>=8.3",
   "ruff>=0.8",
   "types-PyYAML>=6.0",
-  "uvicorn>=0.32",
+  "uvicorn>=0.56.0",
 ]
 
 [project.scripts]
