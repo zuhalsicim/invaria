@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: invaria
+      POSTGRES_PASSWORD: invaria_local_dev
+      POSTGRES_DB: invaria
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/001_audit_ledger_rls.sql:/docker-entrypoint-initdb.d/001_audit_ledger_rls.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invaria -d invaria"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  invaria-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      INVARIA_POSTGRES_DSN: "postgresql://invaria:invaria_local_dev@postgres:5432/invaria"
+    ports:
+      - "8000:8000"
+
+volumes:
+  postgres_data:

@@ -1,0 +1,77 @@
+name: "Invaria Scientific & Systems Verification Gate"
+description: "Run Invaria declarative numerical, physical, biomolecular, statistical, and safety invariant gates with SARIF 2.1.0 and Markdown summaries."
+author: "Zuhal Karadavut"
+
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  manifest:
+    description: "Path to the declarative Invaria TOML manifest."
+    required: false
+    default: "examples/invaria.toml"
+  format:
+    description: "Primary CLI output format (markdown, json, or sarif)."
+    required: false
+    default: "sarif"
+  sarif-output:
+    description: "File path where the SARIF 2.1.0 report will be written."
+    required: false
+    default: "invaria-results.sarif"
+  python-version:
+    description: "Python runtime version used to execute Invaria."
+    required: false
+    default: "3.12"
+
+outputs:
+  verdict:
+    description: "Aggregate verification verdict (PASS, HOLD, INSUFFICIENT_POWER, or FAIL)."
+    value: ${{ steps.verify.outputs.verdict }}
+  sarif-file:
+    description: "Path to the generated SARIF 2.1.0 artifact."
+    value: ${{ steps.verify.outputs.sarif_file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install Invaria
+      shell: bash
+      run: |
+        python -m pip install --upgrade pip
+        python -m pip install "${{ github.action_path }}"
+
+    - name: Execute Invaria Verification Suite
+      id: verify
+      shell: bash
+      env:
+        INPUT_MANIFEST: ${{ inputs.manifest }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_SARIF_OUTPUT: ${{ inputs.sarif-output }}
+      run: |
+        set +e
+        JSON_TMP="$(mktemp)"
+        MD_TMP="$(mktemp)"
+        invaria run "${INPUT_MANIFEST}" --format sarif --output "${INPUT_SARIF_OUTPUT}"
+        EXIT_CODE=$?
+        invaria run "${INPUT_MANIFEST}" --format markdown --output "${MD_TMP}" >/dev/null 2>&1
+        invaria run "${INPUT_MANIFEST}" --format json --output "${JSON_TMP}" >/dev/null 2>&1
+        if [ "${INPUT_FORMAT}" != "sarif" ]; then
+          invaria run "${INPUT_MANIFEST}" --format "${INPUT_FORMAT}"
+        fi
+        set -e
+
+        if [ -f "${MD_TMP}" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          cat "${MD_TMP}" >> "${GITHUB_STEP_SUMMARY}"
+        fi
+
+        VERDICT="$(python -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["verdict"])' "${JSON_TMP}")"
+        echo "verdict=${VERDICT}" >> "${GITHUB_OUTPUT}"
+        echo "sarif_file=${INPUT_SARIF_OUTPUT}" >> "${GITHUB_OUTPUT}"
+        rm -f "${JSON_TMP}" "${MD_TMP}"
+        exit "${EXIT_CODE}"
