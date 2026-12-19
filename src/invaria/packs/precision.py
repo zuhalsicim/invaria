@@ -278,7 +278,7 @@ def check_krylov_defect(params: dict[str, Any], _base_dir: Path) -> GateReport:
     if n_dim > 1:
         off_vec: NDArray[np.float64] = np.full(n_dim - 1, off_diag, dtype=np.float64)
         dense64 = dense64 + np.diag(off_vec, k=1) + np.diag(off_vec, k=-1)
-    eigvals: NDArray[np.float64] = np.linalg.eigvalsh(dense64)
+    eigvals: NDArray[np.float64] = np.linalg.eigvalsh(dense64).astype(np.float64)
     min_eig = float(eigvals[0])
     if min_eig <= 0.0:
         finding = Finding(

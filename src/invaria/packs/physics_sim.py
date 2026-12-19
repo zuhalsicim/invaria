@@ -63,7 +63,7 @@ def _solve_exact_thermal_1d(
     rhs: NDArray[np.float64] = source_watts.copy()
     rhs[0] += coeff * t_left
     rhs[-1] += coeff * t_right
-    solved: NDArray[np.float64] = np.linalg.solve(mat, rhs)
+    solved: NDArray[np.float64] = np.linalg.solve(mat, rhs).astype(np.float64)
     return solved
 
 
@@ -415,7 +415,9 @@ def _ffb_rattle_energy_ratio(
     total_power = float(np.sum(power))
     if total_power <= 1.0e-30:
         return 0.0
-    freqs: NDArray[np.float64] = np.fft.rfftfreq(n_samples, d=1.0 / sample_rate_hz)
+    freqs: NDArray[np.float64] = np.fft.rfftfreq(n_samples, d=1.0 / sample_rate_hz).astype(
+        np.float64
+    )
     hf_power = float(np.sum(power[freqs > cutoff_hz]))
     return float(hf_power / total_power)
 
