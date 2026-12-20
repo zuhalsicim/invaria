@@ -34,7 +34,7 @@ dev = [
   "setuptools>=75.0",
   "types-PyYAML>=6.0.12",
   "uvicorn>=0.56.0",
-  "wheel>=0.45.0",
+  "wheel>=0.48.0",
 ]
 
 [project.scripts]
