@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=75.0"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -12,7 +12,7 @@ authors = [{ name = "Zuhal Karadavut", email = "sicimzuhal@gmail.com" }]
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=2.4.0",
-  "pydantic>=2.14.0",
+  "pydantic>=2.14.4",
   "PyYAML>=6.0.2",
 ]
 
@@ -25,16 +25,16 @@ postgres = [
   "psycopg[binary]>=3.3.10",
 ]
 dev = [
-  "build>=1.2.2",
+  "build>=1.6.1",
   "fastapi>=0.168.0",
   "httpx>=0.29.0",
   "mypy>=2.4.1",
-  "pytest>=9.0.0",
+  "pytest>=9.2.0",
   "ruff>=0.17.0",
-  "setuptools>=75.0",
+  "setuptools>=84.2.1",
   "types-PyYAML>=6.0.12",
   "uvicorn>=0.56.0",
-  "wheel>=0.45.0",
+  "wheel>=0.48.0",
 ]
 
 [project.scripts]

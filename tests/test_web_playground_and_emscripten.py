@@ -41,20 +41,22 @@ def test_pyproject_dependabot_devcontainer_and_workflows_v1_hygiene() -> None:
     assert proj["version"] == "1.0.0"
     assert proj["urls"]["Homepage"] == "https://zuhalsicimkaradavut.com/invaria/"
     deps = set(proj["dependencies"])
-    assert {"numpy>=2.4.0", "pydantic>=2.14.0", "PyYAML>=6.0.2"} <= deps
+    assert {"numpy>=2.4.0", "pydantic>=2.14.4", "PyYAML>=6.0.2"} <= deps
 
     opt = proj["optional-dependencies"]
     assert {"fastapi>=0.168.0", "uvicorn>=0.56.0"} <= set(opt["api"])
     assert "psycopg[binary]>=3.3.10" in set(opt["postgres"])
     expected_dev = {
-        "build>=1.2.2",
+        "build>=1.6.1",
         "fastapi>=0.168.0",
         "httpx>=0.29.0",
         "mypy>=2.4.1",
-        "pytest>=9.0.0",
+        "pytest>=9.2.0",
         "ruff>=0.17.0",
+        "setuptools>=84.2.1",
         "types-PyYAML>=6.0.12",
         "uvicorn>=0.56.0",
+        "wheel>=0.48.0",
     }
     assert expected_dev <= set(opt["dev"])
 
@@ -80,7 +82,7 @@ def test_pyproject_dependabot_devcontainer_and_workflows_v1_hygiene() -> None:
     assert "build_web.py" in devcontainer["postCreateCommand"]
 
     ci_yml = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    assert "actions/upload-pages-artifact@v4" in ci_yml
+    assert "actions/upload-pages-artifact@v5" in ci_yml
     assert "actions/deploy-pages@v5" in ci_yml
     assert "pages: write" in ci_yml
     assert "id-token: write" in ci_yml
