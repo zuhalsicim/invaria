@@ -108,6 +108,23 @@ def _critical_count_two_sided(discordant: int, alpha: float) -> int | None:
     """Smallest count k > discordant/2 such that two-sided sign test rejects at level alpha."""
     if discordant <= 0:
         return None
+    if discordant <= _EXACT_DYADIC_CUTOFF:
+        denom = 1 << discordant
+        if min(1.0, 2.0 / denom) >= alpha:
+            return None
+        k = discordant // 2 + 1
+        if discordant % 2 == 1:
+            ways = 1 << (discordant - 1)
+            comb_k = math.comb(discordant, k)
+        else:
+            mid_comb = math.comb(discordant, discordant // 2)
+            ways = (denom - mid_comb) >> 1
+            comb_k = (mid_comb * (discordant // 2)) // k
+        while k < discordant and min(1.0, 2.0 * (ways / denom)) >= alpha:
+            ways -= comb_k
+            comb_k = (comb_k * (discordant - k)) // (k + 1)
+            k += 1
+        return k
     if min(1.0, 2.0 * _fair_coin_upper_tail(discordant, discordant)) >= alpha:
         return None
     lo = discordant // 2 + 1

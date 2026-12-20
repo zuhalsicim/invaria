@@ -37,6 +37,7 @@ def test_mcp_initialize_notifications_ping_and_tools_list() -> None:
     tool_names = {t["name"] for t in list_resp["result"]["tools"]}
     assert tool_names == {
         "list_gates",
+        "explain_gate",
         "run_gate",
         "run_demo_suite",
         "audit_manifest_toml",
@@ -56,6 +57,24 @@ def test_mcp_tools_call_roundtrips() -> None:
     assert gates_resp["result"]["isError"] is False
     gates_payload: dict[str, Any] = json.loads(gates_resp["result"]["content"][0]["text"])
     assert gates_payload["count"] == 15
+
+    explain_resp = handle_mcp_request(
+        {
+            "jsonrpc": "2.0",
+            "id": "g-explain",
+            "method": "tools/call",
+            "params": {
+                "name": "explain_gate",
+                "arguments": {"gate_name": "precision.float32_stagnation"},
+            },
+        }
+    )
+    assert explain_resp is not None
+    assert explain_resp["result"]["isError"] is False
+    explained = explain_resp["result"]["structuredContent"]
+    assert explained["name"] == "precision.float32_stagnation"
+    assert len(explained["plain_why"]) > 20
+    assert "invaria.check" in explained["python_snippet"]
 
     gate_resp = handle_mcp_request(
         {

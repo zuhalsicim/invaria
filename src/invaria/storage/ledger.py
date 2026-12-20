@@ -8,6 +8,7 @@ import importlib
 import json
 import re
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
@@ -158,13 +159,18 @@ class SqliteAuditLedger:
         return self._db_path
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self._db_path))
-        conn.execute("PRAGMA journal_mode=WAL;")
+        conn = sqlite3.connect(str(self._db_path), timeout=5.0)
+        conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
         conn.execute("PRAGMA foreign_keys=ON;")
         return conn
 
     def _init_schema(self) -> None:
-        with self._connect() as conn:
+        with closing(sqlite3.connect(str(self._db_path), timeout=5.0)) as conn:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute("PRAGMA synchronous=NORMAL;")
+            conn.execute("PRAGMA busy_timeout=5000;")
+            conn.execute("PRAGMA foreign_keys=ON;")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS invaria_runs (
@@ -187,6 +193,7 @@ class SqliteAuditLedger:
                 ON invaria_runs (tenant_id, seq ASC)
                 """
             )
+            conn.commit()
 
     def append_run(
         self,
@@ -203,40 +210,45 @@ class SqliteAuditLedger:
         canonical_json = canonicalize_report_json(bound_report.model_dump(mode="json"))
         created_at = datetime.now(UTC).isoformat()
 
-        with self._connect() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            cur = conn.execute(
-                "SELECT entry_hash FROM invaria_runs WHERE tenant_id = ? ORDER BY seq DESC LIMIT 1",
-                (valid_tenant,),
-            )
-            last_row = cur.fetchone()
-            prev_hash = str(last_row[0]) if last_row is not None else GENESIS_HASH
-            entry_hash = compute_entry_hash(
-                prev_hash,
-                valid_tenant,
-                bound_report.run_id,
-                canonical_json,
-            )
-            conn.execute(
-                """
-                INSERT INTO invaria_runs (
-                    run_id, tenant_id, suite_name, verdict,
-                    report_json, prev_hash, entry_hash, created_at
+        with closing(self._connect()) as conn:
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                cur = conn.execute(
+                    "SELECT entry_hash FROM invaria_runs "
+                    "WHERE tenant_id = ? ORDER BY seq DESC LIMIT 1",
+                    (valid_tenant,),
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    bound_report.run_id,
-                    valid_tenant,
-                    bound_report.suite_name,
-                    bound_report.verdict.value,
-                    canonical_json,
+                last_row = cur.fetchone()
+                prev_hash = str(last_row[0]) if last_row is not None else GENESIS_HASH
+                entry_hash = compute_entry_hash(
                     prev_hash,
-                    entry_hash,
-                    created_at,
-                ),
-            )
-            conn.commit()
+                    valid_tenant,
+                    bound_report.run_id,
+                    canonical_json,
+                )
+                conn.execute(
+                    """
+                    INSERT INTO invaria_runs (
+                        run_id, tenant_id, suite_name, verdict,
+                        report_json, prev_hash, entry_hash, created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        bound_report.run_id,
+                        valid_tenant,
+                        bound_report.suite_name,
+                        bound_report.verdict.value,
+                        canonical_json,
+                        prev_hash,
+                        entry_hash,
+                        created_at,
+                    ),
+                )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
 
         return LedgerRecord(
             run_id=bound_report.run_id,
@@ -251,7 +263,7 @@ class SqliteAuditLedger:
 
     def get_run(self, tenant_id: str, run_id: str) -> LedgerRecord | None:
         valid_tenant = validate_tenant_id(tenant_id)
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             cur = conn.execute(
                 """
                 SELECT run_id, tenant_id, suite_name, verdict,
@@ -269,7 +281,7 @@ class SqliteAuditLedger:
     def list_runs(self, tenant_id: str, *, limit: int = 100) -> list[LedgerRecord]:
         valid_tenant = validate_tenant_id(tenant_id)
         safe_limit = max(1, min(limit, 1000))
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             cur = conn.execute(
                 """
                 SELECT run_id, tenant_id, suite_name, verdict,
@@ -286,7 +298,7 @@ class SqliteAuditLedger:
 
     def verify_chain(self, tenant_id: str) -> bool:
         valid_tenant = validate_tenant_id(tenant_id)
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             cur = conn.execute(
                 """
                 SELECT run_id, tenant_id, suite_name, verdict,

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from invaria.core.catalog import find_catalog_entry, resolve_gate_name
 from invaria.core.models import GateReport
 
 GateHandler = Callable[[dict[str, Any], Path], GateReport]
@@ -21,6 +23,26 @@ class GateSpec:
     description: str
     source_repos: tuple[str, ...]
     handler: GateHandler
+
+    @property
+    def plain_why(self) -> str:
+        entry = find_catalog_entry(self.name)
+        return entry.plain_why if entry is not None else self.description
+
+    @property
+    def key_params(self) -> tuple[tuple[str, str, str], ...]:
+        entry = find_catalog_entry(self.name)
+        return entry.key_params if entry is not None else ()
+
+    @property
+    def passing_example(self) -> dict[str, Any]:
+        entry = find_catalog_entry(self.name)
+        return copy.deepcopy(entry.passing_example) if entry is not None else {}
+
+    @property
+    def failing_example(self) -> dict[str, Any]:
+        entry = find_catalog_entry(self.name)
+        return copy.deepcopy(entry.failing_example) if entry is not None else {}
 
 
 _REGISTRY: dict[str, GateSpec] = {}
@@ -64,6 +86,13 @@ def get_gate(name: str) -> GateSpec:
         available = ", ".join(sorted(_REGISTRY))
         raise KeyError(f"Unknown gate '{name}'. Available gates: {available}")
     return _REGISTRY[name]
+
+
+def resolve_gate(query: str) -> GateSpec:
+    """Resolves an exact or unique prefix/substring gate query with typo suggestions."""
+    ensure_builtin_packs_loaded()
+    resolved_name = resolve_gate_name(query, list(_REGISTRY.keys()))
+    return _REGISTRY[resolved_name]
 
 
 def list_gates() -> list[GateSpec]:

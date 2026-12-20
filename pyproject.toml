@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "invaria"
-version = "0.1.0"
+version = "0.2.0"
 description = "Unified scientific, numerical, physical, biomolecular, and statistical verification platform with durable execution, multi-tenant audit logging, FastAPI, MCP server, and GitHub Action."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -43,6 +43,9 @@ Repository = "https://github.com/zuhalsicim/invaria"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+invaria = ["py.typed"]
 
 [tool.ruff]
 line-length = 100

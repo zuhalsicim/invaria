@@ -2,25 +2,94 @@
 
 [![CI](https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml/badge.svg)](https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![Typed: PEP 561](https://img.shields.io/badge/typing-PEP%20561%20strict-blue.svg)](src/invaria/py.typed)
 [![License: MIT](https://img.shields.io/badge/License-MIT-slate.svg)](LICENSE)
 
-Invaria is a unified scientific, numerical, physical, biomolecular, statistical, and agent verification control plane. It consolidates 26 standalone domain audit tools and reproducibility harnesses into one typed Python package, crash-resumable runner, multi-tenant hash-chained audit ledger, FastAPI Mission Control service, Model Context Protocol (MCP) server, and GitHub Action.
+Invaria (`v0.2.0`) is a unified scientific, numerical, physical, biomolecular, statistical, and agent verification control plane. It consolidates 26 standalone domain audit tools and reproducibility harnesses into one typed Python library, zero-friction CLI, crash-resumable runner, multi-tenant hash-chained audit ledger, interactive FastAPI Mission Control Web UI, Model Context Protocol (MCP) server, and GitHub Action.
 
-Standard test suites and aggregate error metrics (`RMSE`, `MAE`, top-line accuracy) routinely pass when underlying invariants fail: `float32` accumulation drops small climate stencil updates around a large offset, quantized thermal surrogates violate heat conservation, explicit `2000 Hz` spring-damper graphs cross their nodal Gershgorin stability limit, sparse tomographic reconstructions overfit noise past the Morozov discrepancy floor, or compressed text-to-SQL models alter query execution results. Invaria turns those domain checks into deterministic release gates that emit four-state calibrated verdicts (`PASS`, `HOLD`, `INSUFFICIENT_POWER`, `FAIL`) and SARIF 2.1.0 diagnostics.
+## Why Standard Tests and Aggregate Metrics Miss Silent Domain Bugs
+
+Unit tests on happy-path inputs and top-line metrics (`RMSE`, `MAE`, average benchmark accuracy) regularly pass when underlying mathematical or physical invariants fail:
+
+- **Numerical precision:** `float32` state accumulators drop small climate or PDE updates once increments fall below half an ULP of a large baseline offset, and low-bit quantization collapses candidate rankings while keeping aggregate `RMSE` low.
+- **Physics and simulation:** neural thermal surrogates violate global energy balance at domain walls, explicit `2000 Hz` spring-damper hubs cross multi-beam Gershgorin stability limits even when every individual beam passes pairwise tests, and full-history battery trendlines mask recent knee-point fade.
+- **Biology and medical imaging:** structure pipelines emit mirror-image D-amino acids or 0-based pocket indices that distance matrices miss, 3D networks drift under `SO(3)` rotations, and sparse CT reconstructions hallucinate features or overfit noise below Morozov's discrepancy floor.
+- **Statistics and evaluation:** small unpaired benchmark diffs promote random noise, underpowered suites claim non-regression without adequate sample power, and correlated LLM-judge rubrics inflate confidence bounds when treated as independent coin flips.
+- **Agent and data safety:** restricted Python sandboxes normalize `-0.0` to `+0.0` or turn `NaN` inside lists into `None`, redaction pipelines lose `[PII_*]` tokens during model roundtrips, and compressed text-to-SQL models shift query result sets (`>` versus `>=`) while remaining syntactically valid.
+
+Invaria turns those domain checks into deterministic release gates that emit four calibrated verdicts:
+
+- `PASS`: invariant holds within tolerance.
+- `HOLD`: borderline effect or rescued at runtime by an exact solver fallback.
+- `INSUFFICIENT_POWER`: sample size or observation window is too small to prove non-regression.
+- `FAIL`: domain invariant violated, with measured values and concrete remediation steps.
+
+## 30-Second Quickstart
+
+### Install
+
+```bash
+pip install -e ".[dev]"
+```
+
+### Three-Line Python API
+
+```python
+import invaria
+
+report = invaria.check("precision.float32_stagnation", base_offset=288.15)
+print(report.verdict.value, report.summary)
+```
+
+You can also list registered gates, run built-in 5-domain demos, or execute declarative `invaria.toml` suites directly from Python:
+
+```python
+import invaria
+
+precision_gates = invaria.gates(domain="precision")
+demo_report = invaria.demo("passing")
+suite_report = invaria.run("examples/invaria.toml", checkpoint_file=".invaria/ckpt.jsonl")
+```
+
+### Zero-Friction Command-Line Interface
+
+```bash
+# Show the interactive command overview
+invaria
+python -m invaria
+
+# Run an end-to-end self-diagnostic across all 15 gates, checkpoints, and SQLite WAL (< 250 ms)
+invaria doctor
+
+# Explain all 15 gates in plain English, or inspect one gate (supports substring and typo hints)
+invaria explain
+invaria explain float32_stagnation
+
+# Generate a well-commented invaria.toml manifest (minimal = 5 gates, full = all 15 gates)
+invaria init --preset minimal --output invaria.toml
+
+# Run the manifest with O(1) crash-resumable JSONL checkpointing or emit SARIF 2.1.0
+invaria run invaria.toml --checkpoint .invaria/checkpoints.jsonl
+invaria run invaria.toml --format sarif --output invaria.sarif
+
+# Run built-in passing baseline or silent-bug failure showcase
+invaria demo --mode passing
+invaria demo --mode showcase_failures
+```
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Manifest["TOML Manifest / API / MCP / Action"] --> Runner["Crash-Resumable Runner (Atomic JSONL Checkpoints)"]
-    Runner --> Registry["Typed Gate Registry (5 Packs, 15 Gates)"]
-    Registry --> P1["Precision Pack (IEEE-754, Krylov, Quantization)"]
-    Registry --> P2["Physics & Sim Pack (Conservation, 2000 Hz JBeam, Fade)"]
-    Registry --> P3["Bio & Imaging Pack (Stereochemistry, E(3), Morozov)"]
-    Registry --> P4["Stats & Eval Pack (Bootstrap CI, Judge ICC, Power)"]
-    Registry --> P5["Agent & Data Safety Pack (Sandbox Diff, PII, RAG/SQL)"]
+    Entry["Python API / CLI / FastAPI / MCP / GitHub Action"] --> Runner["Crash-Resumable Runner (O(1) Fsynced Checkpoints)"]
+    Runner --> Catalog["Plain-English Catalog & Typed Gate Registry (5 Packs, 15 Gates)"]
+    Catalog --> P1["Precision Pack (IEEE-754, Krylov, Quantization)"]
+    Catalog --> P2["Physics & Sim Pack (Conservation, 2000 Hz JBeam, Fade)"]
+    Catalog --> P3["Bio & Imaging Pack (Stereochemistry, E(3), Morozov)"]
+    Catalog --> P4["Stats & Eval Pack (Tango CI, Judge DEFF, Power)"]
+    Catalog --> P5["Agent & Data Safety Pack (Sandbox Diff, PII, RAG/SQL)"]
     Runner --> Outputs["JSON / Markdown PR Summary / SARIF 2.1.0"]
-    Runner --> Ledger["Tamper-Evident SHA-256 Audit Ledger (SQLite & Postgres 16 RLS)"]
+    Runner --> Ledger["Tamper-Evident SHA-256 Audit Ledger (SQLite WAL & Postgres 16 RLS)"]
 ```
 
 ## Five Domain Packs (15 Verification Gates Unifying 26 Repositories)
@@ -28,82 +97,63 @@ flowchart LR
 | Pack | Gate ID | Invariant Checked | Unified Source Work |
 | :--- | :--- | :--- | :--- |
 | **Precision** | `precision.float32_stagnation` | Detects stagnant IEEE-754 `float32` updates against a large baseline offset and verifies shifted-origin recovery against `float64`. | `mixed-precision-stencils`, `Scientia-finita/physics`, `float32-explorable` |
-| **Precision** | `precision.krylov_defect` | Measures true residual `\|\|b - Ax\|\|_2 / \|\|b\|\|_2` stagnation in `float32` conjugate-gradient / Krylov solves versus iterative `float64` refinement. | `sciml-precision-audit`, `sciml-precision-workbench` |
-| **Precision** | `precision.quantization_collapse` | Catches candidate ranking inversions (Kendall tau drop) and structural contact-map F1 collapse when aggregate error metrics stay below threshold. | `esm2-precision-audit`, `tunnel-taught` |
-| **Physics & Sim** | `physics.thermal_conservation` | Verifies global energy balance (`q_in == q_out + dE/dt`) and automatic fallback routing when a neural or quantized surrogate violates conservation. | `cooling-surrogate`, `thermal-conservation-env`, `dynamics-release-gate` |
+| **Precision** | `precision.krylov_defect` | Measures true residual `\|\|b - Ax\|\|_2 / \|\|b\|\|_2` stagnation in `float32` conjugate-gradient solves versus mixed-precision defect correction. | `sciml-precision-audit`, `sciml-precision-workbench` |
+| **Precision** | `precision.quantization_collapse` | Catches candidate ranking inversions (Spearman rho drop) and structural contact-map F1 collapse when aggregate `RMSE` stays below threshold. | `esm2-precision-audit`, `tunnel-taught` |
+| **Physics & Sim** | `physics.thermal_conservation` | Verifies global energy balance (`q_in == q_out`) and cell PDE residuals, with automatic exact tridiagonal fallback when a surrogate violates conservation. | `cooling-surrogate`, `thermal-conservation-env`, `dynamics-release-gate` |
 | **Physics & Sim** | `physics.jbeam_2000hz_stability` | Audits node-beam structural topology, `2000 Hz` explicit Verlet pairwise/coupled/Gershgorin bounds, and Hann-windowed FFT `>35 Hz` FFB wheel rattle. | `beamng-jbeam-stability-verifier` |
 | **Physics & Sim** | `physics.degradation_window_drift` | Compares whole-history linear remaining-useful-life extrapolation against recent-window degradation slope to flag knee-point acceleration. | `battery-fade-explorer` |
-| **Bio & Imaging** | `bio.structure_stereochemistry` | Enforces 1-based pocket residue bounds, paired-MSA row uniqueness, L-amino acid tetrahedral chiral volume sign, steric clash limits, and deterministic coordinates. | `boltz-invariants-gate`, `verified-bio-ledger` |
-| **Bio & Imaging** | `bio.e3_equivariance` | Tests 3D `SO(3)` rotation and translation equivariance / invariance and finite-difference versus analytical Jacobian consistency across batch dimensions. | `mol-equivariant-pipeline` |
-| **Bio & Imaging** | `bio.morozov_tomography` | Checks sparse reconstruction residual norm against the Morozov noise floor (`tau * sqrt(m) * sigma`) to prevent noise overfitting or under-regularization. | `sparse-tomography-lab`, `differentiable-optics`, `inverse-uq-bench`, `geo-med-vision` |
-| **Stats & Eval** | `stats.paired_release_gate` | Computes deterministic paired bootstrap confidence intervals and returns `PASS`, `HOLD`, `INSUFFICIENT_POWER`, or `FAIL` rather than noisy point-mean diffs. | `release-gate`, `Scientia-finita/gate` |
-| **Stats & Eval** | `stats.judge_cluster_audit` | Audits intra-class correlation (`ICC`), design-effect inflation (`1 + (m - 1) * ICC`), effective sample size, and missing rubric criteria in clustered LLM-judge runs. | `ringtest-eval-audit`, `prime-verifiers` |
-| **Stats & Eval** | `stats.sample_size_power` | Computes minimum paired/unpaired trial counts for target statistical power `(1 - beta)` at significance `alpha` and flags underpowered benchmark suites. | `how-many-questions` |
+| **Bio & Imaging** | `bio.structure_stereochemistry` | Enforces 1-based pocket residue bounds, paired-MSA row uniqueness, L-amino acid tetrahedral chiral volume sign, Engh-Huber bond lengths, and Kabsch seed stability. | `boltz-invariants-gate`, `verified-bio-ledger` |
+| **Bio & Imaging** | `bio.e3_equivariance` | Tests 3D proper `SO(3)` rotation matrices (`det(R) = +1`) and `SE(3)` equivariance or invariance across coordinate transformations. | `mol-equivariant-pipeline`, `geo-med-vision` |
+| **Bio & Imaging** | `bio.morozov_tomography` | Checks sparse reconstruction residual norm against the Morozov noise floor (`tau * sqrt(m) * sigma`) to catch hallucinations and noise overfitting. | `sparse-tomography-lab`, `differentiable-optics`, `inverse-uq-bench`, `geo-med-vision` |
+| **Stats & Eval** | `stats.paired_release_gate` | Computes exact binomial sign-test p-values, Tango paired score confidence intervals, and trinomial power to return `PASS`, `HOLD`, `INSUFFICIENT_POWER`, or `FAIL`. | `release-gate`, `Scientia-finita/gate` |
+| **Stats & Eval** | `stats.judge_cluster_audit` | Applies Rogan-Gladen misclassification correction and cluster-robust design-effect (`DEFF`) confidence bounds to grouped judge outcomes. | `ringtest-eval-audit`, `prime-verifiers` |
+| **Stats & Eval** | `stats.sample_size_power` | Solves minimum paired question counts for target statistical power `(1 - beta)` at significance `alpha` and blocks underpowered benchmark claims. | `how-many-questions` |
 | **Agent & Data Safety** | `safety.python_sandbox_diff` | Compares restricted sandbox outcomes against CPython semantics (signed `-0.0`, `NaN` containers, `bool`/`int` identity, exception types) with AST delta minimization. | `monty-diff-fuzz` |
-| **Agent & Data Safety** | `safety.pii_masking_roundtrip` | Checks zero raw PII leakage in masked prompts alongside `[PII_*]` / `<PII_*>` placeholder roundtrip retention across model outputs. | `masking-roundtrip` |
+| **Agent & Data Safety** | `safety.pii_masking_roundtrip` | Checks zero raw PII leakage in masked prompts alongside `[PII_*]` and `<PII_*>` placeholder roundtrip retention across model outputs. | `masking-roundtrip` |
 | **Agent & Data Safety** | `safety.rag_sql_integrity` | Detects orphaned pipe-table chunks split from their Markdown headers and measures real SQLite query result-set drift under model compression. | `table-aware-chunking`, `retrieval-model-choice`, `sql-under-compression`, `Text-2-SQL` |
 
-Production runtime components also unify `resumable-eval` (crash-safe JSONL step checkpointing), `tenant-guard` (PostgreSQL 16 `FORCE ROW LEVEL SECURITY` tenant isolation), and `verified-bio-ledger` (tamper-evident SHA-256 hash chaining).
+Runtime storage and execution also unify `resumable-eval` (crash-safe SHA-256 checksummed JSONL step checkpointing), `tenant-guard` (PostgreSQL 16 `FORCE ROW LEVEL SECURITY` tenant isolation), and `verified-bio-ledger` (tamper-evident SHA-256 hash chaining).
 
-## Quickstart
-
-### Installation
-
-```bash
-pip install -e ".[dev]"
-```
-
-### Command-Line Interface
-
-```bash
-# List all 15 registered verification gates and their domain packs
-invaria list-gates
-
-# Run a declarative TOML verification suite with crash-resumable checkpointing
-invaria run examples/invaria.toml --checkpoint .invaria/checkpoints.jsonl --format markdown
-
-# Emit SARIF 2.1.0 for GitHub Code Scanning
-invaria run examples/invaria.toml --format sarif --output invaria.sarif
-
-# Run built-in 15-gate synthetic suites (clean baseline or failure showcase)
-invaria demo --mode passing --format markdown
-invaria demo --mode showcase_failures --format json
-```
-
-### FastAPI Mission Control & Prometheus Metrics
+## FastAPI Mission Control Web UI & REST API
 
 ```bash
 invaria serve --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000/` for the built-in Mission Control dashboard, or query the REST API directly with tenant isolation and W3C `traceparent` propagation:
+Open `http://127.0.0.1:8000/` for the interactive Mission Control Web UI featuring:
+
+- **4-state verdict legend** (`PASS`, `HOLD`, `INSUFFICIENT_POWER`, `FAIL`) and instant **domain filter pills**.
+- **Interactive Single-Gate Playground** with plain-English failure explanations, one-click passing and buggy presets, live JSON parameter editing, metrics inspection, and remediation guidance.
+- **Tenant-isolated SHA-256 audit ledger viewer**, SARIF 2.1.0 export, and Markdown report copy.
+
+REST endpoints (with `X-Tenant-ID` isolation and W3C `traceparent` propagation):
 
 - `GET /healthz` and `GET /metrics` (Prometheus text exposition)
-- `GET /v1/gates`
-- `POST /v1/verify` (headers: `X-Tenant-ID`, `traceparent`)
+- `GET /v1/gates` and `GET /v1/gates/{gate_name}` (plain-English catalog metadata and presets)
+- `POST /v1/gates/{gate_name}/run` (execute one gate directly with JSON parameters)
+- `POST /v1/verify` (execute a multi-gate `SuiteManifest` and append to the tenant ledger)
 - `POST /v1/demo/{mode}` (`passing` or `showcase_failures`)
-- `GET /v1/runs` and `GET /v1/runs/{run_id}` (strictly scoped to `X-Tenant-ID`)
-- `GET /v1/runs/{run_id}/sarif`
+- `GET /v1/runs`, `GET /v1/runs/{run_id}`, and `GET /v1/runs/{run_id}/sarif`
 
-### Model Context Protocol (MCP) Server
+## Model Context Protocol (MCP) Server
 
-Expose all 15 gates to MCP-compatible coding and scientific agents over JSON-RPC 2.0 `stdio`:
+Expose all 15 gates and plain-English parameter guides to MCP-compatible coding and scientific agents over JSON-RPC 2.0 `stdio`:
 
 ```bash
 invaria mcp
 ```
 
-Tools exposed: `list_gates`, `run_gate`, `run_demo_suite`, and `audit_manifest_toml`.
+Tools exposed: `list_gates`, `explain_gate`, `run_gate`, `run_demo_suite`, and `audit_manifest_toml`.
 
-### Multi-Tenant Audit Ledger & PostgreSQL 16 Row-Level Security
+## Multi-Tenant Audit Ledger & PostgreSQL 16 Row-Level Security
 
-Every persisted suite run records `prev_hash` and `entry_hash = sha256(tenant_id | run_id | verdict | canonical_report_json | prev_hash)` so out-of-band row tampering fails `ledger.verify_chain(tenant_id)`. For multi-tenant deployments, `sql/001_audit_ledger_rls.sql` configures PostgreSQL 16 `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` keyed on `current_setting('app.tenant_id', true)`:
+Every persisted suite run records `prev_hash` and `entry_hash = sha256(prev_hash | tenant_id | run_id | canonical_report_json)` so out-of-band row tampering fails `ledger.verify_chain(tenant_id)`. Local deployments run on SQLite in WAL mode (`synchronous=NORMAL`, `busy_timeout=5000`). For multi-tenant server deployments, `sql/001_audit_ledger_rls.sql` configures PostgreSQL 16 `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` keyed on `current_setting('app.tenant_id', true)`:
 
 ```bash
 docker compose up --build
 ```
 
-### GitHub Action
+## GitHub Action
 
 ```yaml
 - name: Run Invaria Verification Suite
@@ -115,8 +165,6 @@ docker compose up --build
 ```
 
 ## Verification & Development
-
-The test suite covers all 15 domain gates, crash-resumable JSONL checkpoint recovery, 28 multi-tenant isolation and SHA-256 tamper-detection checks, FastAPI endpoints, MCP JSON-RPC 2.0 roundtrips, and CLI SARIF 2.1.0 validation (82 tests, `mypy --strict`).
 
 ```bash
 ruff check .

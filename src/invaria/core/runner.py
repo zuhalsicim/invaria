@@ -1,8 +1,9 @@
-"""Crash-resumable suite execution engine with atomic JSONL checkpointing."""
+"""Crash-resumable suite execution engine with O(1) fsynced JSONL checkpointing."""
 
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import time
@@ -24,33 +25,81 @@ def _step_fingerprint(step: GateInvocationConfig) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
+def _canonical_gate_report_json(report_payload: dict[str, Any]) -> str:
+    return json.dumps(report_payload, sort_keys=True, separators=(",", ":"))
+
+
+def compute_checkpoint_sha256(checkpoint_key: str, canonical_report_json: str) -> str:
+    """Computes `SHA256(checkpoint_key + canonical_report_json)` for JSONL record integrity."""
+    material = checkpoint_key + canonical_report_json
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
 def load_checkpoints(checkpoint_file: Path) -> dict[str, GateReport]:
-    """Loads completed gate checkpoints keyed by `step_id:fingerprint`."""
+    """Loads verified gate checkpoints keyed by `step_id:fingerprint`, ignoring corrupt tails."""
     completed: dict[str, GateReport] = {}
     if not checkpoint_file.exists():
         return completed
-    for line in checkpoint_file.read_text(encoding="utf-8").splitlines():
+    raw_text = checkpoint_file.read_bytes().decode("utf-8", errors="replace")
+    for line in raw_text.splitlines():
         stripped = line.strip()
         if not stripped:
             continue
-        record: dict[str, Any] = json.loads(stripped)
-        key = str(record["checkpoint_key"])
-        report = GateReport.model_validate(record["report"])
-        completed[key] = report.model_copy(update={"resumed_from_checkpoint": True})
+        try:
+            record = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(record, dict):
+            continue
+        raw_key = record.get("checkpoint_key")
+        raw_report = record.get("report")
+        raw_sha = record.get("sha256")
+        if (
+            not isinstance(raw_key, str)
+            or not raw_key
+            or not isinstance(raw_report, dict)
+            or not isinstance(raw_sha, str)
+            or not raw_sha
+        ):
+            continue
+
+        canonical_report = _canonical_gate_report_json(raw_report)
+        expected_sha = compute_checkpoint_sha256(raw_key, canonical_report)
+        if not hmac.compare_digest(raw_sha, expected_sha):
+            continue
+
+        try:
+            report = GateReport.model_validate(raw_report)
+        except Exception:
+            continue
+        completed[raw_key] = report.model_copy(update={"resumed_from_checkpoint": True})
     return completed
 
 
 def _append_checkpoint_atomic(checkpoint_file: Path, key: str, report: GateReport) -> None:
+    """Appends one SHA-256 checksummed JSONL checkpoint record in O(1) with flush + fsync."""
     checkpoint_file.parent.mkdir(parents=True, exist_ok=True)
+    report_payload = report.model_dump(mode="json")
+    canonical_report = _canonical_gate_report_json(report_payload)
+    digest = compute_checkpoint_sha256(key, canonical_report)
     record = {
         "checkpoint_key": key,
-        "report": report.model_dump(mode="json"),
+        "report": report_payload,
+        "sha256": digest,
     }
-    line = json.dumps(record, sort_keys=True) + "\n"
-    existing = checkpoint_file.read_text(encoding="utf-8") if checkpoint_file.exists() else ""
-    tmp_path = checkpoint_file.with_suffix(f".tmp.{os.getpid()}")
-    tmp_path.write_text(existing + line, encoding="utf-8", newline="\n")
-    tmp_path.replace(checkpoint_file)
+    encoded_line = (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode(
+        "utf-8"
+    )
+    with checkpoint_file.open("a+b") as fh:
+        fh.seek(0, os.SEEK_END)
+        if fh.tell() > 0:
+            fh.seek(-1, os.SEEK_END)
+            if fh.read(1) != b"\n":
+                fh.seek(0, os.SEEK_END)
+                fh.write(b"\n")
+        fh.write(encoded_line)
+        fh.flush()
+        os.fsync(fh.fileno())
 
 
 def run_single_gate(

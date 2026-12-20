@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Any
 
 from invaria import __version__
+from invaria.core.catalog import serialize_gate_catalog_item
 from invaria.core.config import GateInvocationConfig, SuiteManifest
-from invaria.core.registry import list_gates
+from invaria.core.registry import list_gates, resolve_gate
 from invaria.core.runner import run_manifest, run_single_gate
 from invaria.demo import build_demo_manifest
 
@@ -31,6 +32,26 @@ _TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "description": (
                         "Optional domain filter "
                         "(precision, physics_sim, bio_imaging, stats_eval, agent_data_safety)."
+                    ),
+                }
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "explain_gate",
+        "description": (
+            "Explain a verification gate in plain English with key parameter defaults, "
+            "passing/failing example payloads, and Python/TOML snippets (or omit gate_name "
+            "to retrieve all 15 gates)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "gate_name": {
+                    "type": "string",
+                    "description": (
+                        "Optional gate identifier or substring (e.g. precision.float32_stagnation)."
                     ),
                 }
             },
@@ -153,6 +174,20 @@ def _execute_tool_call(req_id: Any, tool_name: str, arguments: dict[str, Any]) -
             req_id,
             {"count": len(gates_payload), "gates": gates_payload},
         )
+
+    if tool_name == "explain_gate":
+        raw_gate_name = arguments.get("gate_name")
+        if raw_gate_name is None or (isinstance(raw_gate_name, str) and not raw_gate_name.strip()):
+            items = [serialize_gate_catalog_item(s) for s in list_gates()]
+            return _tool_result(req_id, {"count": len(items), "gates": items})
+        if not isinstance(raw_gate_name, str):
+            return _jsonrpc_error(req_id, -32602, "Parameter 'gate_name' must be a string.")
+        try:
+            spec = resolve_gate(raw_gate_name.strip())
+        except KeyError as exc:
+            msg = exc.args[0] if exc.args else str(exc)
+            return _tool_result(req_id, {"error": str(msg)}, is_error=True)
+        return _tool_result(req_id, serialize_gate_catalog_item(spec))
 
     if tool_name == "run_gate":
         gate_name = arguments.get("gate_name")
