@@ -29,7 +29,7 @@ def test_mission_control_health_traceparent_and_gates(tmp_path: Path) -> None:
     assert health.status_code == 200
     assert health.json() == {
         "status": "ok",
-        "version": "0.2.0",
+        "version": "1.0.0",
         "registered_gates": 15,
     }
     assert _TRACEPARENT_PATTERN.fullmatch(health.headers["X-Traceparent"]) is not None

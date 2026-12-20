@@ -9,6 +9,7 @@ import math
 import re
 import sqlite3
 from collections import Counter
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -875,7 +876,9 @@ def gate_rag_sql_integrity(params: dict[str, Any], base_dir: Path) -> GateReport
                 if seed_sql.strip():
                     conn.executescript(seed_sql)
                 conn.commit()
-                conn.set_authorizer(_readonly_sqlite_authorizer)
+                if hasattr(conn, "set_authorizer"):
+                    with suppress(sqlite3.NotSupportedError):
+                        conn.set_authorizer(_readonly_sqlite_authorizer)
 
                 for q_idx, (q_fp16, q_quant) in enumerate(
                     zip(fp16_sql_queries, quant_sql_queries, strict=True)

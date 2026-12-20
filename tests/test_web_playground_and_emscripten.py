@@ -1,0 +1,292 @@
+"""Tests for v1.0.0 static Pyodide WASM playground build, Python bridge, and Emscripten runtime."""
+
+from __future__ import annotations
+
+import errno
+import importlib.util
+import json
+import re
+import sqlite3
+import subprocess
+import tomllib
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from invaria.core.catalog import GATE_CATALOG, get_catalog_entry
+from invaria.core.config import GateInvocationConfig, SuiteManifest
+from invaria.core.models import Verdict
+from invaria.core.runner import run_manifest, run_single_gate
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load_build_web_module() -> Any:
+    script_path = REPO_ROOT / "scripts" / "build_web.py"
+    spec = importlib.util.spec_from_file_location("invaria_build_web", script_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_pyproject_dependabot_devcontainer_and_workflows_v1_hygiene() -> None:
+    pyproject_raw = (REPO_ROOT / "pyproject.toml").read_bytes()
+    assert b"\r\n" not in pyproject_raw
+    pyproject = tomllib.loads(pyproject_raw.decode("utf-8"))
+
+    proj = pyproject["project"]
+    assert proj["version"] == "1.0.0"
+    assert proj["urls"]["Homepage"] == "https://zuhalsicimkaradavut.com/invaria/"
+    deps = set(proj["dependencies"])
+    assert {"numpy>=2.4.0", "pydantic>=2.14.0", "PyYAML>=6.0.2"} <= deps
+
+    opt = proj["optional-dependencies"]
+    assert {"fastapi>=0.168.0", "uvicorn>=0.56.0"} <= set(opt["api"])
+    assert "psycopg[binary]>=3.3.10" in set(opt["postgres"])
+    expected_dev = {
+        "build>=1.2.2",
+        "fastapi>=0.168.0",
+        "httpx>=0.29.0",
+        "mypy>=2.4.1",
+        "pytest>=9.0.0",
+        "ruff>=0.17.0",
+        "types-PyYAML>=6.0.12",
+        "uvicorn>=0.56.0",
+    }
+    assert expected_dev <= set(opt["dev"])
+
+    dependabot_text = (REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    assert "increase-if-necessary" not in dependabot_text
+
+    for rel_path in (
+        ".devcontainer/devcontainer.json",
+        ".github/dependabot.yml",
+        ".github/workflows/ci.yml",
+        ".github/workflows/release.yml",
+    ):
+        file_path = REPO_ROOT / rel_path
+        assert file_path.is_file(), f"Missing {rel_path}"
+        raw = file_path.read_bytes()
+        assert b"\r\n" not in raw, f"CRLF detected in {rel_path}"
+        txt = raw.decode("utf-8")
+        assert "\u2014" not in txt, f"Em-dash detected in {rel_path}"
+
+    devcontainer = json.loads(
+        (REPO_ROOT / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8")
+    )
+    assert "build_web.py" in devcontainer["postCreateCommand"]
+
+    ci_yml = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "actions/upload-pages-artifact@v4" in ci_yml
+    assert "actions/deploy-pages@v5" in ci_yml
+    assert "pages: write" in ci_yml
+    assert "id-token: write" in ci_yml
+
+    rel_yml = (REPO_ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert "contents: write" in rel_yml
+    assert "invaria-baseline.sarif" in rel_yml
+
+
+def test_build_web_bundle_generates_wheel_catalog_and_clean_assets(tmp_path: Path) -> None:
+    build_web = _load_build_web_module()
+    dist_dir = build_web.build_web_bundle(repo_root=REPO_ROOT, out_dir=tmp_path / "web_dist")
+
+    wheel_file = dist_dir / "wheels" / "invaria-1.0.0-py3-none-any.whl"
+    assert wheel_file.is_file()
+    with zipfile.ZipFile(wheel_file) as zf:
+        names = set(zf.namelist())
+        assert "invaria/__init__.py" in names
+        assert "invaria/py.typed" in names
+        assert zf.read("invaria/py.typed") == b""
+
+    manifest = json.loads((dist_dir / "wheel-manifest.json").read_text(encoding="utf-8"))
+    assert manifest == {
+        "wheel": "wheels/invaria-1.0.0-py3-none-any.whl",
+        "version": "1.0.0",
+    }
+
+    catalog = json.loads((dist_dir / "catalog.json").read_text(encoding="utf-8"))
+    assert catalog["version"] == "1.0.0"
+    assert catalog["gate_count"] == 15
+    assert len(catalog["gates"]) == 15
+
+    required_gate_fields = {
+        "name",
+        "domain",
+        "summary",
+        "plain_why",
+        "key_params",
+        "passing_example",
+        "failing_example",
+        "python_snippet",
+        "toml_snippet",
+        "passing_json",
+        "failing_json",
+        "precomputed_passing_report",
+        "precomputed_failing_report",
+    }
+    for gate_item in catalog["gates"]:
+        assert required_gate_fields <= set(gate_item.keys())
+
+    assert catalog["precomputed_suites"]["passing"]["report"]["verdict"] == "PASS"
+    assert len(catalog["precomputed_suites"]["passing"]["report"]["gates"]) == 15
+    assert catalog["precomputed_suites"]["showcase_failures"]["report"]["verdict"] == "FAIL"
+    assert catalog["precomputed_suites"]["showcase_failures"]["sarif"]["version"] == "2.1.0"
+    assert catalog["initial_ledger"]["chain_valid"] is True
+    assert len(catalog["initial_ledger"]["runs"]) == 2
+    assert "[suite]" in catalog["starter_toml"]
+    assert "[[steps]]" in catalog["starter_toml"]
+
+    assert (dist_dir / ".nojekyll").is_file()
+    for asset_name in ("index.html", "styles.css", "app.js", "catalog.json", "wheel-manifest.json"):
+        raw = (dist_dir / asset_name).read_bytes()
+        assert b"\r\n" not in raw, f"CRLF in {asset_name}"
+        text = raw.decode("utf-8")
+        assert "\u2014" not in text, f"Em-dash in {asset_name}"
+        assert "&mdash;" not in text, f"HTML em-dash entity in {asset_name}"
+
+    html_text = (dist_dir / "index.html").read_text(encoding="utf-8")
+    body_after_doctype = html_text.split("<!DOCTYPE html>", 1)[1]
+    assert "!" not in body_after_doctype
+    for required_ui in (
+        "Invaria v1.0.0 Live Browser Playground",
+        "Runtime: Loading CPython + NumPy WASM...",
+        "PASS",
+        "HOLD",
+        "INSUFFICIENT_POWER",
+        "FAIL",
+        "What Silent Bug It Catches",
+        "Load Passing Preset",
+        "Load Buggy Preset",
+        "Run Gate in Browser",
+        "Run Passing Baseline (All 15 Gates)",
+        "Run Silent-Bug Audit (Catch 5 Hidden Failures)",
+        "Run Custom TOML Manifest in Browser",
+        "All Domains",
+        "Precision",
+        "Physics &amp; Sim",
+        "Biomolecular",
+        "Statistical Power",
+        "Agent &amp; Data Safety",
+        "Download SARIF 2.1.0",
+        "Copy Markdown Report",
+    ):
+        assert required_ui in html_text
+
+    css_text = (dist_dir / "styles.css").read_text(encoding="utf-8")
+    assert "overflow-x: hidden" in css_text
+    assert "min-width: 0" in css_text
+    assert "!" not in css_text
+
+    js_text = (dist_dir / "app.js").read_text(encoding="utf-8")
+    assert "Runtime: Live CPython + NumPy (WASM Ready)" in js_text
+    # Ensure zero prose exclamation marks (only !== in JS comparison operators)
+    assert "!" not in js_text.replace("!==", "")
+
+
+def test_embedded_pyodide_python_bridge_executes_gates_negative_zero_and_toml(
+    tmp_path: Path,
+) -> None:
+    app_js = (REPO_ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    match = re.search(r"const PYTHON_BRIDGE_INIT = `([\s\S]*?)`;", app_js)
+    assert match is not None
+    bridge_code = match.group(1).replace(
+        "/tmp/invaria_playground_ledger.sqlite3",
+        (tmp_path / "wasm_bridge.sqlite3").as_posix(),
+    )
+
+    ns: dict[str, Any] = {}
+    exec(compile(bridge_code, "<web-app-pyodide-bridge>", "exec"), ns)
+
+    # Verify -0.0 preservation through raw JSON string in safety.python_sandbox_diff
+    sandbox_entry = get_catalog_entry("safety.python_sandbox_diff")
+    raw_passing_json = json.dumps(sandbox_entry.passing_example, indent=2)
+    assert "-0.0" in raw_passing_json
+    single_res = json.loads(
+        ns["wasm_run_single_gate"]("safety.python_sandbox_diff", raw_passing_json)
+    )
+    assert single_res["report"]["verdict"] == "PASS"
+    assert "-0.0" in single_res["python_snippet"]
+
+    demo_res = json.loads(ns["wasm_run_demo_suite"]("showcase_failures"))
+    assert demo_res["report"]["verdict"] == "FAIL"
+    assert demo_res["sarif"]["version"] == "2.1.0"
+    assert demo_res["ledger"]["chain_valid"] is True
+
+    example_toml = (REPO_ROOT / "examples" / "invaria.toml").read_text(encoding="utf-8")
+    toml_res = json.loads(ns["wasm_run_toml_manifest"](example_toml))
+    assert toml_res["report"]["verdict"] == "PASS"
+    assert len(toml_res["report"]["gates"]) == 15
+    assert toml_res["ledger"]["chain_valid"] is True
+    assert len(toml_res["ledger"]["runs"]) == 2
+
+
+def test_emscripten_wasm_compatibility_all_15_gates_fsync_and_sqlite_authorizer(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("sys.platform", "emscripten")
+
+    def _forbid_subprocess(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("Gates must never spawn subprocesses in Emscripten/Pyodide")
+
+    monkeypatch.setattr(subprocess, "run", _forbid_subprocess)
+
+    for gate_name in sorted(GATE_CATALOG):
+        entry = get_catalog_entry(gate_name)
+        pass_rep = run_single_gate(gate_name, entry.passing_example)
+        assert pass_rep.verdict == Verdict.PASS
+        fail_rep = run_single_gate(gate_name, entry.failing_example)
+        assert fail_rep.verdict.is_blocking
+
+    # Verify checkpointing succeeds on Emscripten MEMFS when os.fsync raises EINVAL
+    def _memfs_fsync(_fd: int) -> None:
+        raise OSError(errno.EINVAL, "fsync unsupported on Emscripten MEMFS")
+
+    monkeypatch.setattr("os.fsync", _memfs_fsync)
+    ckpt_path = tmp_path / "emscripten.ckpt.jsonl"
+    manifest = SuiteManifest(
+        suite_name="emscripten-ckpt-suite",
+        steps=(
+            GateInvocationConfig(
+                id="s1",
+                gate="precision.float32_stagnation",
+                params={"base_offset": 0.0, "updates": [1.0e-5, 2.0e-5]},
+            ),
+        ),
+    )
+    suite_rep = run_manifest(manifest, checkpoint_file=ckpt_path)
+    assert suite_rep.verdict == Verdict.PASS
+    resumed_rep = run_manifest(manifest, checkpoint_file=ckpt_path, resume=True)
+    assert resumed_rep.gates[0].resumed_from_checkpoint is True
+
+    # Verify safety.rag_sql_integrity handles WASM SQLite builds lacking set_authorizer
+    real_connect = sqlite3.connect
+
+    class _NoAuthorizerConnProxy:
+        def __init__(self, inner: sqlite3.Connection) -> None:
+            self._inner = inner
+
+        def set_authorizer(self, *_args: Any) -> None:
+            raise sqlite3.NotSupportedError("set_authorizer omitted in WASM build")
+
+        def __getattr__(self, attr: str) -> Any:
+            return getattr(self._inner, attr)
+
+    monkeypatch.setattr(
+        sqlite3,
+        "connect",
+        lambda *a, **kw: _NoAuthorizerConnProxy(real_connect(*a, **kw)),
+    )
+    sql_entry = get_catalog_entry("safety.rag_sql_integrity")
+    assert (
+        run_single_gate("safety.rag_sql_integrity", sql_entry.passing_example).verdict
+        == Verdict.PASS
+    )
+    assert (
+        run_single_gate("safety.rag_sql_integrity", sql_entry.failing_example).verdict
+        == Verdict.FAIL
+    )

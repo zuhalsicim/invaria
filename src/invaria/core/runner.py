@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import os
+import sys
 import time
 import uuid
 from pathlib import Path
@@ -99,7 +100,11 @@ def _append_checkpoint_atomic(checkpoint_file: Path, key: str, report: GateRepor
                 fh.write(b"\n")
         fh.write(encoded_line)
         fh.flush()
-        os.fsync(fh.fileno())
+        try:
+            os.fsync(fh.fileno())
+        except OSError:
+            if sys.platform != "emscripten":
+                raise
 
 
 def run_single_gate(

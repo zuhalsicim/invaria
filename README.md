@@ -1,11 +1,30 @@
 # Invaria
 
 [![CI](https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml/badge.svg)](https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml)
+[![Live WASM Playground](https://img.shields.io/badge/live%20playground-CPython%20%2B%20NumPy%20WASM-0284c7.svg)](https://zuhalsicimkaradavut.com/invaria/)
+[![Release v1.0.0](https://img.shields.io/badge/release-v1.0.0-10b981.svg)](https://github.com/zuhalsicim/invaria/releases/tag/v1.0.0)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Typed: PEP 561](https://img.shields.io/badge/typing-PEP%20561%20strict-blue.svg)](src/invaria/py.typed)
 [![License: MIT](https://img.shields.io/badge/License-MIT-slate.svg)](LICENSE)
 
-Invaria (`v0.2.0`) is a unified scientific, numerical, physical, biomolecular, statistical, and agent verification control plane. It consolidates 26 standalone domain audit tools and reproducibility harnesses into one typed Python library, zero-friction CLI, crash-resumable runner, multi-tenant hash-chained audit ledger, interactive FastAPI Mission Control Web UI, Model Context Protocol (MCP) server, and GitHub Action.
+**Try Live in Browser (Zero Install, Real CPython 3.12 + NumPy + SQLite in WebAssembly):** https://zuhalsicimkaradavut.com/invaria/
+
+Invaria (`v1.0.0`) is a unified scientific, numerical, physical, biomolecular, statistical, and agent verification control plane. It consolidates 26 standalone domain audit tools and reproducibility harnesses into one typed Python library, zero-install Pyodide WebAssembly browser playground, zero-friction CLI, crash-resumable runner, multi-tenant hash-chained audit ledger, interactive FastAPI Mission Control Web UI, Model Context Protocol (MCP) server, and GitHub Action.
+
+## Live Browser Playground (Zero Install via Pyodide WebAssembly)
+
+Open https://zuhalsicimkaradavut.com/invaria/ to run all 15 verification gates directly inside your browser with zero local setup:
+
+- **Real in-browser Python execution:** loads `invaria-1.0.0-py3-none-any.whl` onto CPython 3.12, NumPy, Pydantic, PyYAML, and SQLite compiled to WebAssembly, with instant `0 ms` precomputed telemetry while the WASM kernel boots.
+- **Interactive Single-Gate Playground:** pick any of the 15 gates, inspect what silent bug it catches, toggle passing and buggy presets, edit JSON parameters freely, and get live verdicts, remediation advice, exact metrics, and copyable `invaria.check(...)` snippets.
+- **Custom `invaria.toml` Manifest Runner:** edit a declarative TOML manifest in the browser, run `tomllib.loads` + `SuiteManifest` + `SqliteAuditLedger` SHA-256 hash chaining live in WebAssembly, and export SARIF 2.1.0 or Markdown reports.
+
+To build and preview the static playground locally:
+
+```bash
+python scripts/build_web.py
+python -m http.server 8080 --directory web/dist
+```
 
 ## Why Standard Tests and Aggregate Metrics Miss Silent Domain Bugs
 
@@ -26,10 +45,14 @@ Invaria turns those domain checks into deterministic release gates that emit fou
 
 ## 30-Second Quickstart
 
-### Install
+### Install (`v1.0.0` Release Wheel or Editable Source)
 
 ```bash
-pip install -e ".[dev]"
+# Direct one-line install from the v1.0.0 GitHub Release wheel
+pip install https://github.com/zuhalsicim/invaria/releases/download/v1.0.0/invaria-1.0.0-py3-none-any.whl
+
+# Or install from a local clone with API, Postgres, and development extras
+pip install -e ".[dev,api,postgres]"
 ```
 
 ### Three-Line Python API
@@ -81,7 +104,7 @@ invaria demo --mode showcase_failures
 
 ```mermaid
 flowchart LR
-    Entry["Python API / CLI / FastAPI / MCP / GitHub Action"] --> Runner["Crash-Resumable Runner (O(1) Fsynced Checkpoints)"]
+    Entry["Python API / Browser WASM / CLI / FastAPI / MCP / GitHub Action"] --> Runner["Crash-Resumable Runner (O(1) Fsynced Checkpoints)"]
     Runner --> Catalog["Plain-English Catalog & Typed Gate Registry (5 Packs, 15 Gates)"]
     Catalog --> P1["Precision Pack (IEEE-754, Krylov, Quantization)"]
     Catalog --> P2["Physics & Sim Pack (Conservation, 2000 Hz JBeam, Fade)"]
@@ -157,7 +180,7 @@ docker compose up --build
 
 ```yaml
 - name: Run Invaria Verification Suite
-  uses: zuhalsicim/invaria@main
+  uses: zuhalsicim/invaria@v1.0.0
   with:
     manifest: examples/invaria.toml
     format: sarif
@@ -170,6 +193,7 @@ docker compose up --build
 ruff check .
 ruff format --check .
 mypy src
+python scripts/build_web.py
 pytest -v
 ```
 

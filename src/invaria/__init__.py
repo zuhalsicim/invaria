@@ -17,7 +17,7 @@ from invaria.core.registry import GateSpec, list_gates
 from invaria.core.runner import run_manifest, run_single_gate
 from invaria.demo import build_demo_manifest
 
-__version__ = "0.2.0"
+__version__ = "1.0.0"
 
 
 def check(

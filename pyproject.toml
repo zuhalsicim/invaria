@@ -4,41 +4,44 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "invaria"
-version = "0.2.0"
+version = "1.0.0"
 description = "Unified scientific, numerical, physical, biomolecular, and statistical verification platform with durable execution, multi-tenant audit logging, FastAPI, MCP server, and GitHub Action."
 readme = "README.md"
 license = { file = "LICENSE" }
 authors = [{ name = "Zuhal Karadavut", email = "sicimzuhal@gmail.com" }]
 requires-python = ">=3.11"
 dependencies = [
-  "numpy>=1.26",
-  "pydantic>=2.9",
-  "PyYAML>=6.0",
+  "numpy>=2.4.0",
+  "pydantic>=2.14.0",
+  "PyYAML>=6.0.2",
 ]
 
 [project.optional-dependencies]
 api = [
-  "fastapi>=0.115",
-  "uvicorn>=0.32",
+  "fastapi>=0.168.0",
+  "uvicorn>=0.56.0",
 ]
 postgres = [
-  "psycopg[binary]>=3.2",
+  "psycopg[binary]>=3.3.10",
 ]
 dev = [
-  "fastapi>=0.115",
-  "httpx>=0.27",
-  "mypy>=1.13",
-  "pytest>=8.3",
-  "ruff>=0.8",
-  "types-PyYAML>=6.0",
-  "uvicorn>=0.32",
+  "build>=1.2.2",
+  "fastapi>=0.168.0",
+  "httpx>=0.29.0",
+  "mypy>=2.4.1",
+  "pytest>=9.0.0",
+  "ruff>=0.17.0",
+  "setuptools>=75.0",
+  "types-PyYAML>=6.0.12",
+  "uvicorn>=0.56.0",
+  "wheel>=0.45.0",
 ]
 
 [project.scripts]
 invaria = "invaria.cli:main"
 
 [project.urls]
-Homepage = "https://zuhalsicimkaradavut.com"
+Homepage = "https://zuhalsicimkaradavut.com/invaria/"
 Repository = "https://github.com/zuhalsicim/invaria"
 
 [tool.setuptools.packages.find]

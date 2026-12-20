@@ -43,17 +43,17 @@ def test_python_sandbox_diff_catches_neg_zero_bool_int_and_minimizes() -> None:
         {
             "cases": [
                 {
-                    # Sandbox normalized -0.0 to +0.0 -> must fail and delta-minimize!
+                    # Sandbox normalized -0.0 to +0.0 -> must fail and delta-minimize.
                     "code": bloated_neg_zero,
                     "sandbox_outcome": {"kind": "value", "value": 0.0},
                 },
                 {
-                    # Sandbox coerced bool True to int 1 -> must fail type identity check!
+                    # Sandbox coerced bool True to int 1 -> must fail type identity check.
                     "code": "1 == 1",
                     "sandbox_outcome": {"kind": "value", "value": 1},
                 },
                 {
-                    # Sandbox raised wrong exception class!
+                    # Sandbox raised wrong exception class.
                     "code": "[10, 20][5]",
                     "sandbox_outcome": {"kind": "exception", "exc_type": "KeyError"},
                 },
@@ -131,12 +131,12 @@ def test_pii_masking_roundtrip_detects_leaks_and_dropped_placeholders() -> None:
                 "Send invoice to Clara Schumann at clara@clinic.de / DE89370400440532013000."
             ],
             "masked_texts": [
-                # Leaked name, email, IBAN, and phone while only creating two placeholders!
+                # Leaked name, email, IBAN, and phone while only creating two placeholders.
                 "Send invoice to Clara Schumann at clara@clinic.de / DE89370400440532013000 "
                 "or +49 163 8041780 ([PII_REF_1], <PII_CASE_2>)."
             ],
             "llm_outputs": [
-                # Dropped <PII_CASE_2> -> 50% retention < 0.95!
+                # Dropped <PII_CASE_2> -> 50% retention < 0.95.
                 "Processed invoice for [PII_REF_1]."
             ],
             "known_pii_entities": ["Clara Schumann"],
@@ -196,9 +196,9 @@ def test_rag_sql_integrity_detects_split_table_drift_and_non_select() -> None:
                 "SELECT id FROM patients ORDER BY age DESC;",
             ],
             "quant_sql_queries": [
-                # Quantized model lost >= boundary (> 65 drops patient 1)!
+                # Quantized model lost >= boundary (> 65 drops patient 1).
                 "SELECT COUNT(*) FROM patients WHERE age > 65;",
-                # Unsafe non-SELECT query must be rejected!
+                # Unsafe non-SELECT query must be rejected.
                 "DELETE FROM patients WHERE age < 50;",
             ],
             "max_exec_drift": 0.05,

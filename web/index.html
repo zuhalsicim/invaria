@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta
+    name="description"
+    content="Zero-install interactive browser playground for Invaria v1.0.0 running CPython 3.12, NumPy, Pydantic, and SQLite inside WebAssembly."
+  />
+  <title>Invaria v1.0.0 Live Browser Playground</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-row">
+        <h1>Invaria v1.0.0 Live Browser Playground</h1>
+        <span class="version-chip">PEP 561 Typed &bull; 5 Packs &bull; 15 Gates</span>
+      </div>
+      <p>
+        Scientific, Physical, Biomolecular, Statistical &amp; Agent Invariant Control Plane
+        Running Real CPython + NumPy in WebAssembly
+      </p>
+    </div>
+    <div class="topbar-right">
+      <div id="runtimeBadge" class="runtime-badge runtime-loading" role="status" aria-live="polite">
+        <span id="runtimeDot" class="runtime-dot"></span>
+        <span id="runtimeText">Runtime: Loading CPython + NumPy WASM...</span>
+      </div>
+      <nav class="nav-links" aria-label="Project Links">
+        <a
+          href="https://github.com/zuhalsicim/invaria"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="nav-link"
+        >GitHub Repo</a>
+        <a
+          href="https://github.com/zuhalsicim/invaria/releases/tag/v1.0.0"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="nav-link nav-link-primary"
+        >v1.0.0 Release</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="runtimeBanner" class="runtime-banner" hidden></div>
+
+    <section class="section-block" aria-labelledby="legendHeading">
+      <div class="section-head">
+        <h2 id="legendHeading" class="section-title">
+          Four-State Epistemic Verdict Model
+        </h2>
+        <p class="section-sub">
+          Binary pass/fail suites mark underpowered benchmarks and rescued surrogate breaches green.
+          Invaria separates verified invariants from ambiguous or underpowered evidence.
+        </p>
+      </div>
+      <div class="legend-grid">
+        <article class="legend-card">
+          <div class="legend-top">
+            <span class="pill pill-PASS">PASS</span>
+            <span class="legend-code">Exit 0</span>
+          </div>
+          <p>
+            Domain invariant holds within numerical, physical, stereochemical, statistical,
+            and safety tolerances.
+          </p>
+        </article>
+        <article class="legend-card">
+          <div class="legend-top">
+            <span class="pill pill-HOLD">HOLD</span>
+            <span class="legend-code">Exit 2 (Blocking)</span>
+          </div>
+          <p>
+            Borderline practical effect size or runtime conservation breach safely intercepted
+            by an exact solver fallback. Blocks silent promotion.
+          </p>
+        </article>
+        <article class="legend-card">
+          <div class="legend-top">
+            <span class="pill pill-INSUFFICIENT_POWER">INSUFFICIENT_POWER</span>
+            <span class="legend-code">Exit 2 (Blocking)</span>
+          </div>
+          <p>
+            Paired sample count or observation window lacks statistical power (1 - beta) to rule
+            out regressions, preventing false green builds on tiny eval sets.
+          </p>
+        </article>
+        <article class="legend-card">
+          <div class="legend-top">
+            <span class="pill pill-FAIL">FAIL</span>
+            <span class="legend-code">Exit 2 (Blocking)</span>
+          </div>
+          <p>
+            Invariant violated with exact measured drift, thresholds, minimized reproducer,
+            and concrete remediation advice.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section-block" aria-labelledby="playgroundHeading">
+      <div class="section-head">
+        <h2 id="playgroundHeading" class="section-title">
+          Interactive Single-Gate Playground
+        </h2>
+        <p class="section-sub">
+          Inspect any of the 15 domain gates, toggle passing or silent-bug presets, edit JSON
+          parameters freely, and execute <code>invaria.check(gate, **params)</code> in your browser.
+        </p>
+      </div>
+
+      <div class="playground-grid">
+        <div class="pg-col">
+          <label for="pgGateSelect" class="field-label">
+            Select Verification Gate (15 Gates Across 5 Domains):
+          </label>
+          <select id="pgGateSelect" class="pg-select"></select>
+
+          <div class="pg-why-box">
+            <div class="pg-why-label">What Silent Bug It Catches</div>
+            <div id="pgWhyText" class="pg-why-text">
+              Loading gate catalog...
+            </div>
+            <div class="pg-why-label pg-param-heading">Key Parameters</div>
+            <ul id="pgParamList" class="pg-param-list"></ul>
+          </div>
+
+          <div class="pg-actions">
+            <button id="btnLoadPassing" type="button">Load Passing Preset</button>
+            <button id="btnLoadBuggy" type="button">Load Buggy Preset</button>
+            <button id="btnRunGate" class="btn-accent" type="button">Run Gate in Browser</button>
+          </div>
+
+          <label for="pgParams" class="field-label field-label-spaced">
+            Editable Gate Parameters (JSON):
+          </label>
+          <textarea id="pgParams" class="pg-textarea" spellcheck="false">{}</textarea>
+        </div>
+
+        <div class="pg-col">
+          <div class="field-label">
+            Live Gate Verdict, Remediation &amp; Measured Metrics:
+          </div>
+          <div id="pgResult" class="pg-result-box">
+            <div class="empty-hint">Loading precomputed gate telemetry...</div>
+          </div>
+
+          <div class="snippet-header">
+            <span class="field-label">Copyable Python Call (<code>invaria.check</code>):</span>
+            <button id="btnCopySnippet" class="btn-small" type="button">Copy Python Snippet</button>
+          </div>
+          <pre class="code-pre"><code id="pgSnippetCode">import invaria</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section-block" aria-labelledby="suiteHeading">
+      <div class="section-head">
+        <h2 id="suiteHeading" class="section-title">
+          Multi-Domain Suite &amp; Declarative <code>invaria.toml</code> Runner
+        </h2>
+        <p class="section-sub">
+          Execute the 15-gate passing baseline, audit 5 silent domain bugs where aggregate RMSE
+          passes, or edit and run a custom <code>invaria.toml</code> manifest with live SHA-256
+          audit ledger chaining and SARIF 2.1.0 export.
+        </p>
+      </div>
+
+      <div class="controls-bar">
+        <button id="btnRunPassingSuite" class="btn-pass" type="button">
+          Run Passing Baseline (All 15 Gates)
+        </button>
+        <button id="btnRunFailuresSuite" class="btn-audit" type="button">
+          Run Silent-Bug Audit (Catch 5 Hidden Failures)
+        </button>
+        <button id="btnDownloadSarif" type="button">Download SARIF 2.1.0</button>
+        <button id="btnCopyMarkdown" type="button">Copy Markdown Report</button>
+        <span id="suiteToast" class="toast-msg" role="status" aria-live="polite"></span>
+      </div>
+
+      <div class="status-strip">
+        <div class="stat-card">
+          <div class="stat-label">Latest Suite Verdict</div>
+          <div id="statVerdict" class="stat-value">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Latest Run ID</div>
+          <div id="statRunId" class="stat-value">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Suite Telemetry</div>
+          <div id="statGatesAndTime" class="stat-value">15 gates</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">SHA-256 Hash-Chain Ledger</div>
+          <div id="statChain" class="stat-value stat-verified">VERIFIED</div>
+        </div>
+      </div>
+
+      <div class="toml-panel">
+        <div class="toml-header">
+          <div>
+            <h3 class="subsection-title">Editable <code>invaria.toml</code> Manifest</h3>
+            <p class="toml-hint">
+              Parsed in-browser via Python 3.12 <code>tomllib.loads</code> + Pydantic
+              <code>SuiteManifest</code> + <code>run_manifest</code>.
+            </p>
+          </div>
+          <div class="toml-actions">
+            <button id="btnLoadFullToml" class="btn-small" type="button">
+              Load 15-Gate Starter TOML
+            </button>
+            <button id="btnLoadMinToml" class="btn-small" type="button">
+              Load Minimal 5-Gate TOML
+            </button>
+            <button id="btnRunToml" class="btn-accent" type="button">
+              Run Custom TOML Manifest in Browser
+            </button>
+          </div>
+        </div>
+        <textarea id="tomlEditor" class="toml-textarea" spellcheck="false"></textarea>
+        <div id="tomlErrorBox" class="finding" hidden></div>
+      </div>
+
+      <h3 class="subsection-title telemetry-heading">Gate Execution Telemetry</h3>
+      <div id="domainFilters" class="filter-pills" role="tablist" aria-label="Domain Filters">
+        <button type="button" class="filter-pill active" data-domain="all">All Domains</button>
+        <button type="button" class="filter-pill" data-domain="precision">Precision</button>
+        <button type="button" class="filter-pill" data-domain="physics_sim">Physics &amp; Sim</button>
+        <button type="button" class="filter-pill" data-domain="bio_imaging">Biomolecular</button>
+        <button type="button" class="filter-pill" data-domain="stats_eval">Statistical Power</button>
+        <button type="button" class="filter-pill" data-domain="agent_data_safety">
+          Agent &amp; Data Safety
+        </button>
+      </div>
+
+      <div id="gateGrid" class="gate-grid"></div>
+
+      <h3 class="subsection-title">SHA-256 Hash-Chain Audit Ledger (In-Browser SQLite)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Run ID</th>
+              <th>Suite</th>
+              <th>Verdict</th>
+              <th>Gates</th>
+              <th>Duration</th>
+              <th>Prev Hash &rarr; Entry Hash (SHA-256)</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section-block" aria-labelledby="quickstartHeading">
+      <div class="section-head">
+        <h2 id="quickstartHeading" class="section-title">
+          One-Line Install &amp; Integration Quickstart
+        </h2>
+        <p class="section-sub">
+          Run the exact same typed gates locally in Python, from the terminal, as an MCP server,
+          or as a GitHub Action uploading SARIF 2.1.0 to Code Scanning.
+        </p>
+      </div>
+
+      <div class="quickstart-grid">
+        <article class="qs-card">
+          <div class="qs-head">
+            <h3>1. Install v1.0.0 Release Wheel</h3>
+            <button
+              type="button"
+              class="btn-small qs-copy-btn"
+              data-copy-target="qsInstallCode"
+            >Copy</button>
+          </div>
+          <pre class="code-pre"><code id="qsInstallCode">pip install https://github.com/zuhalsicim/invaria/releases/download/v1.0.0/invaria-1.0.0-py3-none-any.whl</code></pre>
+        </article>
+
+        <article class="qs-card">
+          <div class="qs-head">
+            <h3>2. Three-Line Python Quickstart</h3>
+            <button
+              type="button"
+              class="btn-small qs-copy-btn"
+              data-copy-target="qsPythonCode"
+            >Copy</button>
+          </div>
+          <pre class="code-pre"><code id="qsPythonCode">import invaria
+
+report = invaria.check("precision.float32_stagnation", base_offset=288.15)
+print(report.verdict.value, report.summary)</code></pre>
+        </article>
+
+        <article class="qs-card">
+          <div class="qs-head">
+            <h3>3. Zero-Friction CLI &amp; Mission Control</h3>
+            <button
+              type="button"
+              class="btn-small qs-copy-btn"
+              data-copy-target="qsCliCode"
+            >Copy</button>
+          </div>
+          <pre class="code-pre"><code id="qsCliCode">invaria init --preset minimal --output invaria.toml
+invaria explain float32_stagnation
+invaria run invaria.toml --format sarif --output invaria.sarif
+invaria serve --host 127.0.0.1 --port 8000</code></pre>
+        </article>
+
+        <article class="qs-card">
+          <div class="qs-head">
+            <h3>4. GitHub Action (SARIF 2.1.0 Gate)</h3>
+            <button
+              type="button"
+              class="btn-small qs-copy-btn"
+              data-copy-target="qsActionCode"
+            >Copy</button>
+          </div>
+          <pre class="code-pre"><code id="qsActionCode">- name: Run Invaria Verification Suite
+  uses: zuhalsicim/invaria@v1.0.0
+  with:
+    manifest: examples/invaria.toml
+    format: sarif
+    sarif-output: invaria-results.sarif</code></pre>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span>Invaria v1.0.0 &bull; MIT License &bull; Built by Zuhal Karadavut</span>
+      <span>
+        <a href="https://zuhalsicimkaradavut.com" target="_blank" rel="noopener noreferrer">
+          zuhalsicimkaradavut.com
+        </a>
+        &bull;
+        <a
+          href="https://github.com/zuhalsicim/invaria"
+          target="_blank"
+          rel="noopener noreferrer"
+        >github.com/zuhalsicim/invaria</a>
+      </span>
+    </div>
+  </footer>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

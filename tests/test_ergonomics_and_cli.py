@@ -1,4 +1,4 @@
-"""Comprehensive v0.2.0 ergonomics, Python API, CLI, catalog, API playground, and WAL/O(1) tests."""
+"""Comprehensive v1.0.0 ergonomics, Python API, CLI, catalog, API playground, and WAL/O(1) tests."""
 
 from __future__ import annotations
 
@@ -31,12 +31,13 @@ from invaria.mcp.server import handle_mcp_request
 ALL_15_GATES: tuple[str, ...] = tuple(sorted(GATE_CATALOG.keys()))
 
 
-def test_version_0_2_0_and_pep561_py_typed_marker() -> None:
-    assert invaria.__version__ == "0.2.0"
+def test_version_1_0_0_and_pep561_py_typed_marker() -> None:
+    assert invaria.__version__ == "1.0.0"
     pkg_dir = Path(invaria.__file__).resolve().parent
     marker = pkg_dir / "py.typed"
     assert marker.exists()
     assert marker.is_file()
+    assert marker.read_bytes() == b""
 
 
 def test_top_level_python_api_check_gates_demo_and_run(tmp_path: Path) -> None:
@@ -95,7 +96,7 @@ def test_top_level_python_api_check_gates_demo_and_run(tmp_path: Path) -> None:
     ckpt = tmp_path / "inline.ckpt.jsonl"
     from_obj = invaria.run(inline_manifest, checkpoint_file=str(ckpt), resume=True)
     assert from_obj.verdict == Verdict.PASS
-    assert from_obj.to_sarif()["runs"][0]["tool"]["driver"]["version"] == "0.2.0"
+    assert from_obj.to_sarif()["runs"][0]["tool"]["driver"]["version"] == "1.0.0"
 
 
 @pytest.mark.parametrize("gate_name", ALL_15_GATES)
@@ -129,7 +130,7 @@ def test_cli_zero_arguments_prints_friendly_quickstart(
     rc = main([])
     assert rc == 0
     out = capsys.readouterr().out
-    assert "Invaria v0.2.0" in out
+    assert "Invaria v1.0.0" in out
     for expected_cmd in (
         "invaria demo",
         "invaria init",
@@ -166,7 +167,7 @@ def test_python_m_invaria_module_entrypoint() -> None:
         env={"PYTHONPATH": env_pythonpath, "PATH": ""},
     )
     assert proc_ver.returncode == 0
-    assert "invaria 0.2.0" in proc_ver.stdout
+    assert "invaria 1.0.0" in proc_ver.stdout
 
 
 def test_cli_init_minimal_full_and_overwrite_protection(
