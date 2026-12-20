@@ -8,6 +8,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+INVARIA_VERSION = "1.0.3"
+
 
 class Verdict(StrEnum):
     """Calibrated four-state verification verdict."""
@@ -158,7 +160,7 @@ class SuiteReport(BaseModel):
                     "tool": {
                         "driver": {
                             "name": "Invaria",
-                            "version": "1.0.2",
+                            "version": INVARIA_VERSION,
                             "informationUri": "https://github.com/zuhalsicim/invaria",
                             "rules": list(rules_by_id.values()),
                         }

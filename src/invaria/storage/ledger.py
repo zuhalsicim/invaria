@@ -32,7 +32,7 @@ def validate_tenant_id(tenant_id: str) -> str:
 
 def canonicalize_report_json(payload: dict[str, Any]) -> str:
     """Serializes a SuiteReport JSON dict deterministically for cryptographic hashing."""
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
 
 
 def compute_entry_hash(

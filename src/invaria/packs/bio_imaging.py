@@ -16,6 +16,8 @@ _DOMAIN = "bio_imaging"
 
 _ENGH_HUBER_MIN_A: float = 1.20
 _ENGH_HUBER_MAX_A: float = 1.70
+_MIN_NONBONDED_HEAVY_A: float = 1.85
+_MIN_PEPTIDE_CN_A: float = 1.15
 _MIN_L_CHIRAL_DET_A3: float = 0.15
 _TEMPLATE_NORM_TOL: float = 1e-3
 _SO3_FRO_TOL: float = 1e-4
@@ -23,24 +25,39 @@ _SO3_MIN_DET: float = 0.999
 _MOROZOV_OVERFIT_FLOOR: float = 0.2
 
 
+def _ensure_sequence_not_scalar_container(raw: Any, field_name: str) -> list[Any]:
+    if isinstance(raw, (str, bytes, bytearray, dict)):
+        raise ValueError(f"Parameter '{field_name}' must be a sequence, not {type(raw).__name__}.")
+    return list(raw)
+
+
+def _safe_float_array(raw: Any) -> NDArray[np.float64] | None:
+    if isinstance(raw, (str, bytes, bytearray, dict)):
+        return None
+    try:
+        return np.asarray(raw, dtype=np.float64)
+    except (ValueError, TypeError):
+        return None
+
+
 def _default_l_residues() -> list[dict[str, Any]]:
-    """Construct two ideal L-amino-acid backbone + C-beta coordinates in Angstroms."""
+    """Construct two standard PDB L-amino-acid backbone + C-beta residues in Angstroms."""
     return [
         {
             "name": "ALA",
             "res_id": 1,
-            "N": [0.0, 1.3746, 0.4860],
+            "N": [-0.525, 1.363, 0.0],
             "CA": [0.0, 0.0, 0.0],
-            "C": [-1.2452, -0.7189, 0.5083],
-            "CB": [1.2419, -0.7170, 0.5070],
+            "C": [1.526, 0.0, 0.0],
+            "CB": [-0.513, -0.774, -1.205],
         },
         {
             "name": "VAL",
             "res_id": 2,
-            "N": [3.8000, 1.3746, 0.4860],
-            "CA": [3.8000, 0.0, 0.0],
-            "C": [2.5548, -0.7189, 0.5083],
-            "CB": [5.0419, -0.7170, 0.5070],
+            "N": [3.275, 1.363, 0.0],
+            "CA": [3.800, 0.0, 0.0],
+            "C": [5.326, 0.0, 0.0],
+            "CB": [3.287, -0.774, -1.205],
         },
     ]
 
@@ -86,18 +103,70 @@ def gate_structure_stereochemistry(params: dict[str, Any], base_dir: Path) -> Ga
     findings: list[Finding] = []
 
     raw_polymer_len = params.get("polymer_length", 20)
-    polymer_length = (
-        int(raw_polymer_len)
-        if isinstance(raw_polymer_len, int) and not isinstance(raw_polymer_len, bool)
-        else 20
+    if (
+        isinstance(raw_polymer_len, bool)
+        or not isinstance(raw_polymer_len, int)
+        or raw_polymer_len < 1
+    ):
+        polymer_length = 0
+        findings.append(
+            Finding(
+                code="INVALID_POLYMER_LENGTH",
+                severity=Severity.ERROR,
+                message=f"polymer_length {raw_polymer_len!r} must be a positive integer >= 1.",
+                subject="polymer_length",
+                measured=repr(raw_polymer_len),
+                threshold=">= 1",
+                remediation="Supply a positive integer polymer_length >= 1.",
+            )
+        )
+    else:
+        polymer_length = int(raw_polymer_len)
+
+    pocket_indices_raw: list[Any] = _ensure_sequence_not_scalar_container(
+        params.get("pocket_indices", [4, 8, 12]),
+        "pocket_indices",
     )
-    pocket_indices_raw: list[Any] = list(params.get("pocket_indices", [4, 8, 12]))
-    paired_msa_rows: list[list[Any]] | None = params.get("paired_msa_rows")
-    residues: list[dict[str, Any]] = list(params.get("residues", _default_l_residues()))
-    template_vectors: list[list[float]] | None = params.get("template_vectors")
-    solo_coords_raw: list[list[float]] | None = params.get("solo_coords")
-    batch_coords_raw: list[list[float]] | None = params.get("batch_coords")
+    raw_paired_msa = params.get("paired_msa_rows")
+    paired_msa_rows: list[Any] | None = (
+        None
+        if raw_paired_msa is None
+        else _ensure_sequence_not_scalar_container(raw_paired_msa, "paired_msa_rows")
+    )
+    residues: list[Any] = _ensure_sequence_not_scalar_container(
+        params.get("residues", _default_l_residues()),
+        "residues",
+    )
+    raw_templates = params.get("template_vectors")
+    template_vectors: list[Any] | None = (
+        None
+        if raw_templates is None
+        else _ensure_sequence_not_scalar_container(raw_templates, "template_vectors")
+    )
+    solo_coords_raw: Any = params.get("solo_coords")
+    batch_coords_raw: Any = params.get("batch_coords")
     max_seed_rmsd = float(params.get("max_seed_rmsd", 1e-4))
+    if not math.isfinite(max_seed_rmsd) or max_seed_rmsd < 0.0:
+        findings.append(
+            Finding(
+                code="BATCH_SEED_DRIFT",
+                severity=Severity.ERROR,
+                message=f"max_seed_rmsd {max_seed_rmsd!r} must be a finite non-negative float.",
+                subject="max_seed_rmsd",
+                remediation="Set max_seed_rmsd >= 0.0.",
+            )
+        )
+
+    if not residues:
+        findings.append(
+            Finding(
+                code="ABNORMAL_BACKBONE_BOND",
+                severity=Severity.ERROR,
+                message="Residue list is empty; at least one residue is required.",
+                subject="residues",
+                remediation="Provide one or more residue dictionaries with N, CA, C, and CB atoms.",
+            )
+        )
 
     # 1. 1-based pocket index bounds and strict int check (excluding bool).
     invalid_pockets = 0
@@ -127,6 +196,8 @@ def gate_structure_stereochemistry(params: dict[str, Any], base_dir: Path) -> Ga
     if paired_msa_rows is not None:
         seen_emissions: dict[tuple[str, int], int] = {}
         for row_idx, row in enumerate(paired_msa_rows):
+            if isinstance(row, (str, bytes, bytearray, dict)) or not hasattr(row, "__iter__"):
+                continue
             for entry in row:
                 if not isinstance(entry, (list, tuple)) or len(entry) != 2:
                     continue
@@ -159,14 +230,38 @@ def gate_structure_stereochemistry(params: dict[str, Any], base_dir: Path) -> Ga
                 else:
                     seen_emissions[key] = row_idx
 
-    # 3. L-amino-acid tetrahedral chirality and Engh-Huber backbone bond lengths.
+    # 3. L-amino-acid tetrahedral chirality, Engh-Huber bond lengths, and steric clashes.
     chiral_flips = 0
     abnormal_bonds = 0
+    steric_clashes = 0
     min_chiral_det: float | None = None
+    # Heavy atoms across residues: (res_pos, chain, res_id, subject, atom_name, coord)
+    heavy_atoms: list[tuple[int, str, int | None, str, str, NDArray[np.float64]]] = []
+
     for res_pos, res in enumerate(residues):
+        if not isinstance(res, dict):
+            abnormal_bonds += 1
+            findings.append(
+                Finding(
+                    code="ABNORMAL_BACKBONE_BOND",
+                    severity=Severity.ERROR,
+                    message=f"Residue entry at index {res_pos} must be a dict/object.",
+                    subject=f"residues[{res_pos}]",
+                    remediation=(
+                        "Represent each residue as a dict with N, CA, C, and CB coordinates."
+                    ),
+                )
+            )
+            continue
         res_name = str(res.get("name", "UNK")).upper()
-        res_id = res.get("res_id", res_pos + 1)
-        subject = f"{res_name}{res_id}"
+        raw_res_id = res.get("res_id", res_pos + 1)
+        res_id_int = (
+            int(raw_res_id)
+            if isinstance(raw_res_id, int) and not isinstance(raw_res_id, bool)
+            else None
+        )
+        chain_id = str(res.get("chain", "A"))
+        subject = f"{res_name}{raw_res_id}"
         if not all(atom in res for atom in ("N", "CA", "C")):
             abnormal_bonds += 1
             findings.append(
@@ -180,21 +275,36 @@ def gate_structure_stereochemistry(params: dict[str, Any], base_dir: Path) -> Ga
             )
             continue
 
-        p_n = np.asarray(res["N"], dtype=np.float64)
-        p_ca = np.asarray(res["CA"], dtype=np.float64)
-        p_c = np.asarray(res["C"], dtype=np.float64)
-        if p_n.shape != (3,) or p_ca.shape != (3,) or p_c.shape != (3,):
+        p_n_opt = _safe_float_array(res["N"])
+        p_ca_opt = _safe_float_array(res["CA"])
+        p_c_opt = _safe_float_array(res["C"])
+        if (
+            p_n_opt is None
+            or p_ca_opt is None
+            or p_c_opt is None
+            or p_n_opt.shape != (3,)
+            or p_ca_opt.shape != (3,)
+            or p_c_opt.shape != (3,)
+            or not np.all(np.isfinite(p_n_opt))
+            or not np.all(np.isfinite(p_ca_opt))
+            or not np.all(np.isfinite(p_c_opt))
+        ):
             abnormal_bonds += 1
             findings.append(
                 Finding(
                     code="ABNORMAL_BACKBONE_BOND",
                     severity=Severity.ERROR,
-                    message=f"Residue {subject} backbone atoms must be 3D vectors.",
+                    message=f"Residue {subject} backbone atoms must be finite 3D vectors.",
                     subject=subject,
-                    remediation="Ensure N, CA, and C coordinates each have length 3.",
+                    remediation="Ensure N, CA, and C coordinates are finite 3D arrays.",
                 )
             )
             continue
+
+        p_n, p_ca, p_c = p_n_opt, p_ca_opt, p_c_opt
+        heavy_atoms.append((res_pos, chain_id, res_id_int, subject, "N", p_n))
+        heavy_atoms.append((res_pos, chain_id, res_id_int, subject, "CA", p_ca))
+        heavy_atoms.append((res_pos, chain_id, res_id_int, subject, "C", p_c))
 
         d_n_ca = float(np.linalg.norm(p_n - p_ca))
         d_ca_c = float(np.linalg.norm(p_c - p_ca))
@@ -220,19 +330,41 @@ def gate_structure_stereochemistry(params: dict[str, Any], base_dir: Path) -> Ga
                 )
 
         if res_name != "GLY" and "CB" in res and res["CB"] is not None:
-            p_cb = np.asarray(res["CB"], dtype=np.float64)
-            if p_cb.shape != (3,):
+            p_cb_opt = _safe_float_array(res["CB"])
+            if p_cb_opt is None or p_cb_opt.shape != (3,) or not np.all(np.isfinite(p_cb_opt)):
                 chiral_flips += 1
                 findings.append(
                     Finding(
                         code="D_AMINO_ACID_CHIRAL_FLIP",
                         severity=Severity.ERROR,
-                        message=f"Residue {subject} CB coordinate must be a 3D vector.",
+                        message=f"Residue {subject} CB coordinate must be a finite 3D vector.",
                         subject=f"{subject}:CA",
-                        remediation="Provide a 3D coordinate vector for CB.",
+                        remediation="Provide a finite 3D coordinate vector for CB.",
                     )
                 )
                 continue
+            p_cb = p_cb_opt
+            heavy_atoms.append((res_pos, chain_id, res_id_int, subject, "CB", p_cb))
+
+            d_ca_cb = float(np.linalg.norm(p_cb - p_ca))
+            if d_ca_cb < _ENGH_HUBER_MIN_A or d_ca_cb > _ENGH_HUBER_MAX_A:
+                abnormal_bonds += 1
+                findings.append(
+                    Finding(
+                        code="ABNORMAL_BACKBONE_BOND",
+                        severity=Severity.ERROR,
+                        message=(
+                            f"Residue {subject} CA-CB bond length {d_ca_cb:.4f} A lies "
+                            f"outside Engh-Huber bounds "
+                            f"[{_ENGH_HUBER_MIN_A:.2f}, {_ENGH_HUBER_MAX_A:.2f}] A."
+                        ),
+                        subject=f"{subject}:CA-CB",
+                        measured=round(d_ca_cb, 5),
+                        threshold=f"[{_ENGH_HUBER_MIN_A:.2f}, {_ENGH_HUBER_MAX_A:.2f}]",
+                        remediation="Relax C-alpha to C-beta sidechain bond geometry.",
+                    )
+                )
+
             tet_mat = np.stack([p_n - p_ca, p_c - p_ca, p_cb - p_ca], axis=0)
             signed_det = float(np.linalg.det(tet_mat))
             min_chiral_det = (
@@ -259,17 +391,57 @@ def gate_structure_stereochemistry(params: dict[str, Any], base_dir: Path) -> Ga
                     )
                 )
 
+    # 3b. Non-bonded heavy-atom steric clash check.
+    n_heavy = len(heavy_atoms)
+    for i in range(n_heavy):
+        pos_i, chain_i, rid_i, subj_i, atom_i, coord_i = heavy_atoms[i]
+        for j in range(i + 1, n_heavy):
+            pos_j, chain_j, rid_j, subj_j, atom_j, coord_j = heavy_atoms[j]
+            if pos_i == pos_j and ("CA" in (atom_i, atom_j)):
+                # Covalent 1-2 bond with CA already checked against Engh-Huber bounds above.
+                continue
+            is_seq_peptide = (
+                pos_i != pos_j
+                and chain_i == chain_j
+                and rid_i is not None
+                and rid_j is not None
+                and (
+                    (rid_j == rid_i + 1 and atom_i == "C" and atom_j == "N")
+                    or (rid_i == rid_j + 1 and atom_i == "N" and atom_j == "C")
+                )
+            )
+            min_allowed = _MIN_PEPTIDE_CN_A if is_seq_peptide else _MIN_NONBONDED_HEAVY_A
+            pair_dist = float(np.linalg.norm(coord_i - coord_j))
+            if pair_dist < min_allowed:
+                steric_clashes += 1
+                findings.append(
+                    Finding(
+                        code="STERIC_CLASH_DETECTED",
+                        severity=Severity.ERROR,
+                        message=(
+                            f"Heavy-atom steric clash between {subj_i}:{atom_i} and "
+                            f"{subj_j}:{atom_j} at distance {pair_dist:.4f} A "
+                            f"(< {min_allowed:.2f} A)."
+                        ),
+                        subject=f"{subj_i}:{atom_i}-{subj_j}:{atom_j}",
+                        measured=round(pair_dist, 5),
+                        threshold=min_allowed,
+                        remediation="Resolve overlapping heavy atoms via steric clash relaxation.",
+                    )
+                )
+
     # 4. Template unit-vector norm verification (catching singleton-axis sqrt(3) collapse).
     template_norm_violations = 0
     max_template_norm_err = 0.0
     if template_vectors is not None:
         sqrt3 = math.sqrt(3.0)
         for vec_idx, vec in enumerate(template_vectors):
-            arr = np.asarray(vec, dtype=np.float64)
-            norm = float(np.linalg.norm(arr)) if arr.size > 0 else 0.0
+            arr = _safe_float_array(vec)
+            norm = float(np.linalg.norm(arr)) if (arr is not None and arr.size > 0) else math.nan
             err = abs(norm - 1.0) if math.isfinite(norm) else math.inf
-            max_template_norm_err = max(max_template_norm_err, err)
-            if not math.isfinite(norm) or err > _TEMPLATE_NORM_TOL:
+            if math.isfinite(err):
+                max_template_norm_err = max(max_template_norm_err, err)
+            if arr is None or not math.isfinite(norm) or err > _TEMPLATE_NORM_TOL:
                 template_norm_violations += 1
                 collapse_hint = (
                     " (matches singleton-axis +/-1 sign collapse ||u||_2 == sqrt(3))"
@@ -308,28 +480,32 @@ def gate_structure_stereochemistry(params: dict[str, Any], base_dir: Path) -> Ga
                 )
             )
         else:
-            solo_arr = np.asarray(solo_coords_raw, dtype=np.float64)
-            batch_arr = np.asarray(batch_coords_raw, dtype=np.float64)
+            solo_arr = _safe_float_array(solo_coords_raw)
+            batch_arr = _safe_float_array(batch_coords_raw)
             if (
-                solo_arr.shape != batch_arr.shape
+                solo_arr is None
+                or batch_arr is None
+                or solo_arr.shape != batch_arr.shape
                 or solo_arr.ndim != 2
                 or solo_arr.shape[1] != 3
                 or not np.all(np.isfinite(solo_arr))
                 or not np.all(np.isfinite(batch_arr))
             ):
+                s_shape = solo_arr.shape if solo_arr is not None else "invalid"
+                b_shape = batch_arr.shape if batch_arr is not None else "invalid"
                 findings.append(
                     Finding(
                         code="BATCH_SEED_DRIFT",
                         severity=Severity.ERROR,
                         message=(
                             f"Invalid or mismatched solo/batch coordinate shapes: "
-                            f"{solo_arr.shape} vs {batch_arr.shape}."
+                            f"{s_shape} vs {b_shape}."
                         ),
                         subject="coordinates",
                         remediation="Ensure solo and batch runs emit finite (N, 3) coordinates.",
                     )
                 )
-            else:
+            elif math.isfinite(max_seed_rmsd) and max_seed_rmsd >= 0.0:
                 aligned_rmsd = kabsch_aligned_rmsd(solo_arr, batch_arr)
                 if aligned_rmsd > max_seed_rmsd:
                     findings.append(
@@ -366,6 +542,7 @@ def gate_structure_stereochemistry(params: dict[str, Any], base_dir: Path) -> Ga
             "duplicate_msa_emissions": duplicate_msa_emissions,
             "chiral_flips": chiral_flips,
             "abnormal_bonds": abnormal_bonds,
+            "steric_clashes": steric_clashes,
             "min_chiral_det_a3": round(min_chiral_det, 6) if min_chiral_det is not None else 0.0,
             "template_norm_violations": template_norm_violations,
             "max_template_norm_err": round(max_template_norm_err, 6),
@@ -399,21 +576,40 @@ def gate_e3_equivariance(params: dict[str, Any], base_dir: Path) -> GateReport:
     mode = str(params.get("mode", "equivariant")).strip().lower()
     max_equivariance_err = float(params.get("max_equivariance_err", 1e-4))
 
-    rot = np.asarray(rot_raw, dtype=np.float64)
-    trans = np.asarray(trans_raw, dtype=np.float64)
+    rot_opt = _safe_float_array(rot_raw)
+    trans_opt = _safe_float_array(trans_raw)
+    rot = rot_opt if rot_opt is not None else np.empty((0,), dtype=np.float64)
+    trans = trans_opt if trans_opt is not None else np.empty((0,), dtype=np.float64)
 
     default_orig = [[1.0, 0.5, -2.0], [-0.5, 2.0, 1.5]]
     orig_raw = params.get("predicted_original", default_orig)
-    orig = np.asarray(orig_raw, dtype=np.float64)
+    orig_opt = _safe_float_array(orig_raw)
+    orig = orig_opt if orig_opt is not None else np.array([math.nan], dtype=np.float64)
 
     if "predicted_transformed" in params:
-        pred_trans = np.asarray(params["predicted_transformed"], dtype=np.float64)
+        pt_opt = _safe_float_array(params["predicted_transformed"])
+        pred_trans = pt_opt if pt_opt is not None else np.array([math.nan], dtype=np.float64)
     elif mode == "invariant" or rot.shape != (3, 3) or trans.shape != (3,):
         pred_trans = orig.copy()
     elif orig.ndim == 1 and orig.shape == (3,):
         pred_trans = rot @ orig + trans
-    else:
+    elif orig.ndim == 2 and orig.shape[1] == 3:
         pred_trans = orig @ rot.T + trans
+    else:
+        pred_trans = orig.copy()
+
+    if not math.isfinite(max_equivariance_err) or max_equivariance_err < 0.0:
+        findings.append(
+            Finding(
+                code="E3_EQUIVARIANCE_VIOLATION",
+                severity=Severity.ERROR,
+                message=(
+                    f"max_equivariance_err ({max_equivariance_err!r}) must be finite and >= 0."
+                ),
+                subject="max_equivariance_err",
+                remediation="Specify a finite non-negative max_equivariance_err.",
+            )
+        )
 
     ortho_err = math.inf
     det_r = math.nan
@@ -560,7 +756,9 @@ def gate_e3_equivariance(params: dict[str, Any], base_dir: Path) -> GateReport:
             "equivariance_error": (
                 round(equivariance_err, 8) if math.isfinite(equivariance_err) else -1.0
             ),
-            "max_equivariance_err": max_equivariance_err,
+            "max_equivariance_err": (
+                max_equivariance_err if math.isfinite(max_equivariance_err) else -1.0
+            ),
         },
         findings=tuple(findings),
     )
@@ -590,15 +788,20 @@ def gate_morozov_tomography(params: dict[str, Any], base_dir: Path) -> GateRepor
     noise_sigma = float(params.get("noise_sigma", 0.02))
     tau = float(params.get("tau", 1.25))
 
-    a_mat = np.asarray(params.get("forward_matrix", default_a), dtype=np.float64)
-    x_hat = np.asarray(params.get("reconstruction", default_x), dtype=np.float64)
+    a_opt = _safe_float_array(params.get("forward_matrix", default_a))
+    x_opt = _safe_float_array(params.get("reconstruction", default_x))
+    a_mat = a_opt if a_opt is not None else np.empty((0, 0), dtype=np.float64)
+    x_hat = x_opt if x_opt is not None else np.empty((0,), dtype=np.float64)
 
     if "sinogram_measured" in params:
-        y_meas = np.asarray(params["sinogram_measured"], dtype=np.float64)
-    else:
+        y_opt = _safe_float_array(params["sinogram_measured"])
+        y_meas = y_opt if y_opt is not None else np.empty((0,), dtype=np.float64)
+    elif a_mat.ndim == 2 and x_hat.ndim == 1 and a_mat.shape[1] == x_hat.shape[0]:
         base_proj = a_mat @ x_hat
         perturbation = np.full(base_proj.shape, 0.75 * noise_sigma, dtype=np.float64)
         y_meas = base_proj + perturbation
+    else:
+        y_meas = np.empty((0,), dtype=np.float64)
 
     if (
         a_mat.ndim != 2
@@ -609,6 +812,8 @@ def gate_morozov_tomography(params: dict[str, Any], base_dir: Path) -> GateRepor
         or a_mat.shape[1] != x_hat.shape[0]
         or noise_sigma <= 0.0
         or not math.isfinite(noise_sigma)
+        or not math.isfinite(tau)
+        or tau <= _MOROZOV_OVERFIT_FLOOR
         or not np.all(np.isfinite(a_mat))
         or not np.all(np.isfinite(y_meas))
         or not np.all(np.isfinite(x_hat))
@@ -618,11 +823,15 @@ def gate_morozov_tomography(params: dict[str, Any], base_dir: Path) -> GateRepor
                 code="MOROZOV_UNDERFIT_HALLUCINATION",
                 severity=Severity.ERROR,
                 message=(
-                    f"Invalid tomographic linear system dimensions or non-positive noise_sigma: "
-                    f"A={a_mat.shape}, x_hat={x_hat.shape}, y={y_meas.shape}, sigma={noise_sigma}."
+                    f"Invalid tomographic linear system dimensions, noise_sigma, or tau: "
+                    f"A={a_mat.shape}, x_hat={x_hat.shape}, y={y_meas.shape}, "
+                    f"sigma={noise_sigma}, tau={tau}."
                 ),
                 subject="forward_projection",
-                remediation="Supply finite A (m, n), x_hat (n,), y (m,), and noise_sigma > 0.",
+                remediation=(
+                    f"Supply finite A (m, n), x_hat (n,), y (m,), noise_sigma > 0, "
+                    f"and tau > {_MOROZOV_OVERFIT_FLOOR:.2f}."
+                ),
             )
         )
         return GateReport(
@@ -630,7 +839,11 @@ def gate_morozov_tomography(params: dict[str, Any], base_dir: Path) -> GateRepor
             domain=_DOMAIN,
             verdict=Verdict.FAIL,
             summary="Invalid forward projection inputs for Morozov discrepancy check.",
-            metrics={"discrepancy_ratio": -1.0, "tau": tau, "noise_sigma": noise_sigma},
+            metrics={
+                "discrepancy_ratio": -1.0,
+                "tau": tau if math.isfinite(tau) else -1.0,
+                "noise_sigma": noise_sigma if math.isfinite(noise_sigma) else -1.0,
+            },
             findings=tuple(findings),
         )
 

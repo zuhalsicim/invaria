@@ -16,6 +16,120 @@ from invaria.core.registry import register_gate
 DOMAIN = "physics_sim"
 
 
+def _ensure_sequence_not_scalar_container(raw: Any, field_name: str) -> list[Any]:
+    if isinstance(raw, (str, bytes, bytearray, dict)):
+        raise ValueError(f"Parameter '{field_name}' must be a sequence, not {type(raw).__name__}.")
+    return list(raw)
+
+
+def compute_grid_refinement_order(
+    error_coarse: float,
+    error_fine: float,
+    h_coarse: float,
+    h_fine: float,
+) -> float:
+    """Computes observed PDE grid-refinement order `p = log(e_1 / e_2) / log(h_1 / h_2)`.
+
+    Guards against non-finite inputs, zero/negative error or mesh spacing, and `h_1 == h_2`.
+    Returns `+inf` when `error_fine == 0.0` with `error_coarse > 0.0` and `h_coarse > h_fine > 0.0`.
+    """
+    for label, val in (
+        ("error_coarse", error_coarse),
+        ("error_fine", error_fine),
+        ("h_coarse", h_coarse),
+        ("h_fine", h_fine),
+    ):
+        if not math.isfinite(val):
+            raise ValueError(f"{label} must be finite, got {val!r}.")
+    if h_coarse <= 0.0 or h_fine <= 0.0:
+        raise ValueError(
+            f"Grid spacings must be strictly positive, got h_coarse={h_coarse}, h_fine={h_fine}."
+        )
+    h_ratio = h_coarse / h_fine
+    if abs(h_ratio - 1.0) <= 1.0e-15:
+        raise ValueError("h_coarse and h_fine must be distinct to estimate convergence order.")
+    if error_coarse < 0.0 or error_fine < 0.0:
+        raise ValueError(
+            f"Error norms must be non-negative, got e1={error_coarse}, e2={error_fine}."
+        )
+    if error_coarse == 0.0 and error_fine == 0.0:
+        return 0.0
+    if error_fine == 0.0:
+        return math.inf if h_ratio > 1.0 else -math.inf
+    if error_coarse == 0.0:
+        return -math.inf if h_ratio > 1.0 else math.inf
+    return float(math.log(error_coarse / error_fine) / math.log(h_ratio))
+
+
+def compare_hamiltonian_integrator_drift(
+    *,
+    omega: float = 2.0,
+    dt_s: float = 0.25,
+    steps: int = 2000,
+    q0: float = 1.0,
+    p0: float = 0.0,
+) -> dict[str, float]:
+    """Compares symplectic velocity-Verlet vs explicit RK4 energy drift on a harmonic Hamiltonian.
+
+    Evaluates `H(q, p) = 0.5 * p^2 + 0.5 * omega^2 * q^2` where velocity-Verlet preserves a
+    modified shadow Hamiltonian for `omega * dt_s < 2` while RK4 exhibits secular energy decay.
+    """
+    if (
+        not math.isfinite(omega)
+        or omega <= 0.0
+        or not math.isfinite(dt_s)
+        or dt_s <= 0.0
+        or steps <= 0
+        or not math.isfinite(q0)
+        or not math.isfinite(p0)
+    ):
+        raise ValueError(
+            "omega > 0, dt_s > 0, steps > 0, and initial state (q0, p0) must be valid."
+        )
+    if omega * dt_s >= 2.0:
+        raise ValueError(f"Velocity-Verlet requires omega * dt_s < 2.0, got {omega * dt_s:.4f}.")
+
+    omega_sq = omega * omega
+    h0 = 0.5 * (p0 * p0 + omega_sq * q0 * q0)
+    denom = max(h0, 1.0e-30)
+
+    # Symplectic velocity-Verlet (leapfrog)
+    qv, pv = q0, p0
+    verlet_max_drift = 0.0
+    for _ in range(steps):
+        p_half = pv - 0.5 * dt_s * omega_sq * qv
+        qv = qv + dt_s * p_half
+        pv = p_half - 0.5 * dt_s * omega_sq * qv
+        hv = 0.5 * (pv * pv + omega_sq * qv * qv)
+        verlet_max_drift = max(verlet_max_drift, abs(hv - h0) / denom)
+    verlet_final_drift = abs(0.5 * (pv * pv + omega_sq * qv * qv) - h0) / denom
+
+    # Classical 4th-order Runge-Kutta
+    qr, pr = q0, p0
+    rk4_max_drift = 0.0
+    for _ in range(steps):
+        k1_q, k1_p = pr, -omega_sq * qr
+        k2_q = pr + 0.5 * dt_s * k1_p
+        k2_p = -omega_sq * (qr + 0.5 * dt_s * k1_q)
+        k3_q = pr + 0.5 * dt_s * k2_p
+        k3_p = -omega_sq * (qr + 0.5 * dt_s * k2_q)
+        k4_q = pr + dt_s * k3_p
+        k4_p = -omega_sq * (qr + dt_s * k3_q)
+        qr += (dt_s / 6.0) * (k1_q + 2.0 * k2_q + 2.0 * k3_q + k4_q)
+        pr += (dt_s / 6.0) * (k1_p + 2.0 * k2_p + 2.0 * k3_p + k4_p)
+        hr = 0.5 * (pr * pr + omega_sq * qr * qr)
+        rk4_max_drift = max(rk4_max_drift, abs(hr - h0) / denom)
+    rk4_final_drift = abs(0.5 * (pr * pr + omega_sq * qr * qr) - h0) / denom
+
+    return {
+        "initial_energy": h0,
+        "verlet_final_rel_drift": verlet_final_drift,
+        "verlet_max_rel_drift": verlet_max_drift,
+        "rk4_final_rel_drift": rk4_final_drift,
+        "rk4_max_rel_drift": rk4_max_drift,
+    }
+
+
 class CertifiedThermalResult(BaseModel):
     """Result returned to direct Python and MCP callers of `certified_thermal_predict`."""
 
@@ -78,23 +192,36 @@ def _evaluate_thermal_conservation(
     max_energy_imbalance_rel = float(params.get("max_energy_imbalance_rel", 0.02))
     fallback_to_exact = bool(params.get("fallback_to_exact", True))
 
-    if conductivity <= 0.0 or dx <= 0.0:
+    if (
+        not math.isfinite(conductivity)
+        or conductivity <= 0.0
+        or not math.isfinite(dx)
+        or dx <= 0.0
+        or not math.isfinite(t_left)
+        or not math.isfinite(t_right)
+        or not math.isfinite(max_energy_imbalance_rel)
+        or max_energy_imbalance_rel < 0.0
+    ):
         finding = Finding(
             code="THERMAL_INVALID_PARAMETERS",
             severity=Severity.ERROR,
             message=(
-                f"Thermal conductivity ({conductivity:g}) and grid spacing dx ({dx:g}) "
-                f"must both be strictly positive."
+                f"Thermal conductivity ({conductivity:g}), grid spacing dx ({dx:g}), boundary "
+                f"temperatures, and tolerance must be finite with conductivity > 0, dx > 0, "
+                f"and max_energy_imbalance_rel >= 0."
             ),
             subject="conductivity",
-            remediation="Specify conductivity > 0 and dx > 0.",
+            remediation="Specify finite parameters with conductivity > 0 and dx > 0.",
         )
         err_report = GateReport(
             gate_name=gate_name,
             domain=DOMAIN,
             verdict=Verdict.FAIL,
-            summary="Invalid non-positive thermal conductivity or grid spacing.",
-            metrics={"conductivity": conductivity, "dx": dx},
+            summary="Invalid or non-finite thermal parameters.",
+            metrics={
+                "conductivity": conductivity if math.isfinite(conductivity) else -1.0,
+                "dx": dx if math.isfinite(dx) else -1.0,
+            },
             findings=(finding,),
         )
         return err_report, (), False, 0.0, 0.0, None
@@ -113,26 +240,37 @@ def _evaluate_thermal_conservation(
         )
         temps_list = [float(val) for val in default_exact]
     elif raw_sources is None and raw_temps is not None:
-        temps_list = [float(val) for val in raw_temps]
+        temps_list = [
+            float(val) for val in _ensure_sequence_not_scalar_container(raw_temps, "temperatures")
+        ]
         sources_list = [10.0] * len(temps_list)
     elif raw_temps is None and raw_sources is not None:
-        sources_list = [float(val) for val in raw_sources]
-        default_exact = (
-            _solve_exact_thermal_1d(
-                np.asarray(sources_list, dtype=np.float64),
-                conductivity=conductivity,
-                dx=dx,
-                t_left=t_left,
-                t_right=t_right,
+        sources_list = [
+            float(val) for val in _ensure_sequence_not_scalar_container(raw_sources, "source_watts")
+        ]
+        if any(not math.isfinite(v) for v in sources_list):
+            temps_list = [math.nan] * len(sources_list)
+        else:
+            default_exact = (
+                _solve_exact_thermal_1d(
+                    np.asarray(sources_list, dtype=np.float64),
+                    conductivity=conductivity,
+                    dx=dx,
+                    t_left=t_left,
+                    t_right=t_right,
+                )
+                if sources_list
+                else np.empty(0, dtype=np.float64)
             )
-            if sources_list
-            else np.empty(0, dtype=np.float64)
-        )
-        temps_list = [float(val) for val in default_exact]
+            temps_list = [float(val) for val in default_exact]
     else:
         assert raw_temps is not None and raw_sources is not None
-        temps_list = [float(val) for val in raw_temps]
-        sources_list = [float(val) for val in raw_sources]
+        temps_list = [
+            float(val) for val in _ensure_sequence_not_scalar_container(raw_temps, "temperatures")
+        ]
+        sources_list = [
+            float(val) for val in _ensure_sequence_not_scalar_container(raw_sources, "source_watts")
+        ]
 
     n_cells = len(temps_list)
     if n_cells == 0 or len(sources_list) != n_cells:
@@ -155,6 +293,26 @@ def _evaluate_thermal_conservation(
             findings=(finding,),
         )
         return err_report, tuple(temps_list), False, 0.0, 0.0, None
+
+    if any(not math.isfinite(v) for v in temps_list) or any(
+        not math.isfinite(v) for v in sources_list
+    ):
+        finding = Finding(
+            code="THERMAL_NONFINITE_FIELD",
+            severity=Severity.ERROR,
+            message="Thermal field temperatures and source_watts must contain only finite floats.",
+            subject="temperatures",
+            remediation="Replace NaN or Inf values in temperatures and source_watts.",
+        )
+        err_report = GateReport(
+            gate_name=gate_name,
+            domain=DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Non-finite NaN or Inf values detected in thermal field vectors.",
+            metrics={"num_cells": n_cells},
+            findings=(finding,),
+        )
+        return err_report, (), False, 0.0, 0.0, None
 
     temps_arr: NDArray[np.float64] = np.asarray(temps_list, dtype=np.float64)
     sources_arr: NDArray[np.float64] = np.asarray(sources_list, dtype=np.float64)
@@ -436,11 +594,15 @@ def check_jbeam_2000hz_stability(params: dict[str, Any], _base_dir: Path) -> Gat
     gate_name = "physics.jbeam_2000hz_stability"
     raw_nodes = params.get("nodes")
     raw_beams = params.get("beams")
-    nodes_list: list[dict[str, Any]] = (
-        _default_jbeam_nodes() if raw_nodes is None else list(raw_nodes)
+    nodes_list: list[Any] = (
+        _default_jbeam_nodes()
+        if raw_nodes is None
+        else _ensure_sequence_not_scalar_container(raw_nodes, "nodes")
     )
-    beams_list: list[dict[str, Any]] = (
-        _default_jbeam_beams() if raw_beams is None else list(raw_beams)
+    beams_list: list[Any] = (
+        _default_jbeam_beams()
+        if raw_beams is None
+        else _ensure_sequence_not_scalar_container(raw_beams, "beams")
     )
 
     dt_s = float(params.get("dt_s", 0.0005))
@@ -450,24 +612,38 @@ def check_jbeam_2000hz_stability(params: dict[str, Any], _base_dir: Path) -> Gat
     max_hf_rattle_ratio = float(params.get("max_hf_rattle_ratio", 0.20))
 
     findings: list[Finding] = []
-    if dt_s <= 0.0:
+    if (
+        not math.isfinite(dt_s)
+        or dt_s <= 0.0
+        or not math.isfinite(ffb_clip_limit_nm)
+        or not math.isfinite(sample_rate_hz)
+        or not math.isfinite(max_clip_ratio)
+        or max_clip_ratio < 0.0
+        or not math.isfinite(max_hf_rattle_ratio)
+        or max_hf_rattle_ratio < 0.0
+    ):
         findings.append(
             Finding(
                 code="JBEAM_INVALID_TIMESTEP",
                 severity=Severity.ERROR,
-                message=f"Integration timestep dt_s ({dt_s:g}) must be strictly positive.",
+                message=(
+                    f"Integration timestep dt_s ({dt_s:g}) must be finite and strictly positive, "
+                    f"and FFB thresholds must be finite and non-negative."
+                ),
                 subject="dt_s",
-                measured=dt_s,
+                measured=dt_s if math.isfinite(dt_s) else "non-finite",
                 threshold=0.0,
-                remediation="Set dt_s > 0 (for example 0.0005 for 2000 Hz explicit physics).",
+                remediation=(
+                    "Set finite dt_s > 0 (for example 0.0005 for 2000 Hz explicit physics)."
+                ),
             )
         )
         return GateReport(
             gate_name=gate_name,
             domain=DOMAIN,
             verdict=Verdict.FAIL,
-            summary="Invalid non-positive physics timestep.",
-            metrics={"dt_s": dt_s},
+            summary="Invalid or non-finite physics timestep or FFB parameters.",
+            metrics={"dt_s": dt_s if math.isfinite(dt_s) else -1.0},
             findings=tuple(findings),
         )
 
@@ -494,7 +670,18 @@ def check_jbeam_2000hz_stability(params: dict[str, Any], _base_dir: Path) -> Gat
     node_degree: dict[str, int] = {}
     nodal_stiffness_sum: dict[str, float] = {}
 
-    for node in nodes_list:
+    for node_idx, node in enumerate(nodes_list):
+        if not isinstance(node, dict):
+            findings.append(
+                Finding(
+                    code="JBEAM_MALFORMED_NODE",
+                    severity=Severity.ERROR,
+                    message=f"Node entry at index {node_idx} must be a JSON object/dict.",
+                    subject=f"nodes[{node_idx}]",
+                    remediation="Represent each JBeam node as a dict with 'id' and 'mass_kg'.",
+                )
+            )
+            continue
         node_id = str(node.get("id", "")).strip()
         mass_kg = float(node.get("mass_kg", 0.0))
         if not node_id:
@@ -526,12 +713,12 @@ def check_jbeam_2000hz_stability(params: dict[str, Any], _base_dir: Path) -> Gat
                     severity=Severity.ERROR,
                     message=f"Node '{node_id}' has non-positive mass_kg={mass_kg:g}.",
                     subject=node_id,
-                    measured=mass_kg,
+                    measured=mass_kg if math.isfinite(mass_kg) else "non-finite",
                     threshold=0.0,
                     remediation="Assign strictly positive nodal mass_kg > 0.",
                 )
             )
-        node_masses[node_id] = mass_kg
+        node_masses[node_id] = mass_kg if math.isfinite(mass_kg) else 0.0
         node_degree[node_id] = 0
         nodal_stiffness_sum[node_id] = 0.0
 
@@ -540,6 +727,19 @@ def check_jbeam_2000hz_stability(params: dict[str, Any], _base_dir: Path) -> Gat
     max_coupled_bound = 0.0
 
     for idx, beam in enumerate(beams_list):
+        if not isinstance(beam, dict):
+            findings.append(
+                Finding(
+                    code="JBEAM_MALFORMED_BEAM",
+                    severity=Severity.ERROR,
+                    message=f"Beam entry at index {idx} must be a JSON object/dict.",
+                    subject=f"beams[{idx}]",
+                    remediation=(
+                        "Represent each JBeam beam as a dict with 'n1', 'n2', 'spring', 'damp'."
+                    ),
+                )
+            )
+            continue
         n1 = str(beam.get("n1", "")).strip()
         n2 = str(beam.get("n2", "")).strip()
         spring = float(beam.get("spring", 0.0))
@@ -588,16 +788,17 @@ def check_jbeam_2000hz_stability(params: dict[str, Any], _base_dir: Path) -> Gat
         node_degree[n1] += 1
         node_degree[n2] += 1
 
-        if spring < 0.0 or damp < 0.0:
+        if not math.isfinite(spring) or not math.isfinite(damp) or spring < 0.0 or damp < 0.0:
             findings.append(
                 Finding(
                     code="JBEAM_NEGATIVE_BEAM_PARAM",
                     severity=Severity.ERROR,
                     message=(
-                        f"Beam '{beam_label}' has negative spring={spring:g} or damp={damp:g}."
+                        f"Beam '{beam_label}' has non-finite or negative "
+                        f"spring={spring:g} or damp={damp:g}."
                     ),
                     subject=beam_label,
-                    remediation="Use non-negative spring stiffness and viscous damping.",
+                    remediation="Use finite non-negative spring stiffness and viscous damping.",
                 )
             )
             continue
@@ -711,11 +912,24 @@ def check_jbeam_2000hz_stability(params: dict[str, Any], _base_dir: Path) -> Gat
 
     raw_ffb = params.get("ffb_torque_nm")
     if raw_ffb is not None:
+        ffb_seq = _ensure_sequence_not_scalar_container(raw_ffb, "ffb_torque_nm")
         torque_arr: NDArray[np.float64] = np.asarray(
-            [float(val) for val in raw_ffb],
+            [float(val) for val in ffb_seq],
             dtype=np.float64,
         )
-        if torque_arr.size > 0 and ffb_clip_limit_nm > 0.0:
+        if not np.all(np.isfinite(torque_arr)) or sample_rate_hz <= 0.0:
+            findings.append(
+                Finding(
+                    code="JBEAM_NONFINITE_FFB",
+                    severity=Severity.ERROR,
+                    message=("Steering FFB torque trace must be finite and sample_rate_hz > 0."),
+                    subject="ffb_torque_nm",
+                    remediation=(
+                        "Remove NaN/Inf samples from ffb_torque_nm and set sample_rate_hz > 0."
+                    ),
+                )
+            )
+        elif torque_arr.size > 0 and ffb_clip_limit_nm > 0.0:
             clip_ratio = float(np.mean(np.abs(torque_arr) >= ffb_clip_limit_nm))
             hf_rattle_ratio = _ffb_rattle_energy_ratio(
                 torque_arr,
@@ -820,12 +1034,14 @@ def check_degradation_window_drift(params: dict[str, Any], _base_dir: Path) -> G
     cycles_list = (
         [float(idx) for idx in range(60)]
         if raw_cycles is None
-        else [float(val) for val in raw_cycles]
+        else [
+            float(val) for val in _ensure_sequence_not_scalar_container(raw_cycles, "cycle_indices")
+        ]
     )
     caps_list = (
         [2.0 - 0.004 * c for c in cycles_list]
         if raw_caps is None
-        else [float(val) for val in raw_caps]
+        else [float(val) for val in _ensure_sequence_not_scalar_container(raw_caps, "capacities")]
     )
 
     eol_threshold = float(params.get("eol_threshold", 1.4))
@@ -855,6 +1071,30 @@ def check_degradation_window_drift(params: dict[str, Any], _base_dir: Path) -> G
             findings=(finding,),
         )
 
+    if (
+        not math.isfinite(eol_threshold)
+        or not math.isfinite(max_eol_divergence_cycles)
+        or max_eol_divergence_cycles < 0.0
+        or (true_eol_cycle is not None and not math.isfinite(true_eol_cycle))
+        or any(not math.isfinite(v) for v in cycles_list)
+        or any(not math.isfinite(v) for v in caps_list)
+    ):
+        finding = Finding(
+            code="DEGRADATION_INVALID_PARAMETERS",
+            severity=Severity.ERROR,
+            message="cycle_indices, capacities, and EoL thresholds must be finite.",
+            subject="capacities",
+            remediation="Remove NaN/Inf entries and set max_eol_divergence_cycles >= 0.",
+        )
+        return GateReport(
+            gate_name=gate_name,
+            domain=DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Non-finite or negative threshold parameters in degradation audit.",
+            metrics={"num_points": n_pts},
+            findings=(finding,),
+        )
+
     if n_pts < 3 or recent_window < 2:
         finding = Finding(
             code="DEGRADATION_INSUFFICIENT_SAMPLES",
@@ -877,6 +1117,25 @@ def check_degradation_window_drift(params: dict[str, Any], _base_dir: Path) -> G
 
     cycles_arr: NDArray[np.float64] = np.asarray(cycles_list, dtype=np.float64)
     caps_arr: NDArray[np.float64] = np.asarray(caps_list, dtype=np.float64)
+    if not bool(np.all(np.diff(cycles_arr) > 0.0)):
+        finding = Finding(
+            code="DEGRADATION_NONMONOTONIC_CYCLES",
+            severity=Severity.ERROR,
+            message=(
+                "cycle_indices must be strictly monotonically increasing so trailing-window "
+                "slicing fits the most recent observations."
+            ),
+            subject="cycle_indices",
+            remediation="Sort observations chronologically and deduplicate cycle timestamps.",
+        )
+        return GateReport(
+            gate_name=gate_name,
+            domain=DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Non-monotonic or duplicate cycle_indices detected.",
+            metrics={"num_points": n_pts},
+            findings=(finding,),
+        )
     win = min(recent_window, n_pts)
 
     full_slope, full_intercept = _ols_slope_intercept(cycles_arr, caps_arr)

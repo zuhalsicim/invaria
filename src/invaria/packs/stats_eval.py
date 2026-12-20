@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import functools
 import math
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from statistics import NormalDist
 from typing import Any
@@ -20,7 +20,18 @@ _MAX_SAMPLE_SOLVER_N: int = 1_000_000
 _NEGLIGIBLE_TAIL: float = 1e-16
 _TANGO_BRACKET_EPS: float = 1e-15
 _TANGO_BISECTION_STEPS: int = 80
+_CLOPPER_BISECTION_STEPS: int = 85
 _ZERO_VAR_TOL: float = 1e-15
+
+
+def _is_strict_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def _ensure_sequence_not_scalar_container(raw: Any, field_name: str) -> list[Any]:
+    if isinstance(raw, (str, bytes, bytearray, dict)):
+        raise ValueError(f"Parameter '{field_name}' must be a sequence, not {type(raw).__name__}.")
+    return list(raw)
 
 
 def _walk_binomial_terms(
@@ -56,7 +67,7 @@ def _binomial_distribution(n: int, p: float) -> Iterator[tuple[int, float]]:
     if p >= 1.0:
         yield n, 1.0
         return
-    mode = math.floor((n + 1) * p)
+    mode = min(n, max(0, math.floor((n + 1) * p)))
     yield from _walk_binomial_terms(n, p, mode, 1)
     yield from _walk_binomial_terms(n, p, mode - 1, -1)
 
@@ -69,12 +80,96 @@ def _binomial_upper_tail(smallest: int, n: int, p: float) -> float:
         return 0.0
     if p >= 1.0:
         return 1.0
-    mode = math.floor((n + 1) * p)
+    mode = min(n, max(0, math.floor((n + 1) * p)))
     if smallest >= mode:
         tail = math.fsum(prob for _, prob in _walk_binomial_terms(n, p, smallest, 1))
         return min(1.0, max(0.0, tail))
     lower = math.fsum(prob for _, prob in _walk_binomial_terms(n, p, smallest - 1, -1))
     return min(1.0, max(0.0, 1.0 - lower))
+
+
+def _solve_clopper_pearson_lower(k: int, n: int, half_alpha: float) -> float:
+    if k <= 0:
+        return 0.0
+    if k >= n:
+        return float(math.exp(math.log(half_alpha) / n))
+    if k == 1:
+        return float(-math.expm1(math.log1p(-half_alpha) / n))
+    lo = 0.0
+    hi = 1.0
+    for _ in range(_CLOPPER_BISECTION_STEPS):
+        mid = 0.5 * (lo + hi)
+        if _binomial_upper_tail(k, n, mid) < half_alpha:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def clopper_pearson_ci(
+    k: int,
+    n: int,
+    alpha: float = 0.05,
+) -> tuple[float, float]:
+    """Compute exact two-sided Clopper-Pearson binomial confidence interval for k / n."""
+    if not (_is_strict_int(k) and _is_strict_int(n)):
+        raise ValueError("k and n must be integers (excluding bool).")
+    if n < 0 or k < 0 or k > n:
+        raise ValueError(f"Expected 0 <= k <= n with n >= 0, got k={k}, n={n}.")
+    if not (math.isfinite(alpha) and 0.0 < alpha < 1.0):
+        raise ValueError(f"alpha must lie strictly in (0, 1), got {alpha}.")
+    if n == 0:
+        return 0.0, 1.0
+    half_alpha = 0.5 * alpha
+    lower = 0.0 if k == 0 else _solve_clopper_pearson_lower(k, n, half_alpha)
+    upper = 1.0 if k == n else 1.0 - _solve_clopper_pearson_lower(n - k, n, half_alpha)
+    return max(0.0, min(lower, upper)), min(1.0, max(lower, upper))
+
+
+def holm_bonferroni_adjust(p_values: Sequence[float]) -> tuple[float, ...]:
+    """Compute Holm-Bonferroni step-down FWER-adjusted p-values capped at 1.0."""
+    seq = _ensure_sequence_not_scalar_container(p_values, "p_values")
+    m = len(seq)
+    if m == 0:
+        return ()
+    cleaned: list[float] = []
+    for idx, raw_p in enumerate(seq):
+        if isinstance(raw_p, bool):
+            raise ValueError(f"p_values[{idx}] must be a float in [0, 1], not bool.")
+        p_val = float(raw_p)
+        if not math.isfinite(p_val) or p_val < 0.0 or p_val > 1.0:
+            raise ValueError(f"p_values[{idx}]={p_val} must lie within [0.0, 1.0].")
+        cleaned.append(p_val)
+
+    indexed = sorted(enumerate(cleaned), key=lambda pair: (pair[1], pair[0]))
+    adjusted = [0.0] * m
+    running_max = 0.0
+    for rank, (orig_idx, p_val) in enumerate(indexed):
+        scaled = (m - rank) * p_val
+        running_max = min(1.0, max(running_max, scaled))
+        adjusted[orig_idx] = running_max
+    return tuple(adjusted)
+
+
+def kish_cluster_design_effect(
+    cluster_sizes: Sequence[int],
+    icc: float,
+) -> tuple[float, float]:
+    """Compute unequal-cluster Kish design effect (DEFF) and effective sample size n_eff."""
+    if isinstance(icc, bool) or not math.isfinite(float(icc)):
+        raise ValueError(f"ICC must be a finite float in [0, 1], got {icc!r}.")
+    icc_val = float(icc)
+    if icc_val < 0.0 or icc_val > 1.0:
+        raise ValueError(f"ICC must lie in [0.0, 1.0], got {icc_val}.")
+    sizes = [int(s) for s in _ensure_sequence_not_scalar_container(cluster_sizes, "cluster_sizes")]
+    non_empty = [s for s in sizes if s > 0]
+    if any(s < 0 for s in sizes) or not non_empty:
+        raise ValueError("cluster_sizes must contain non-negative sizes with total > 0.")
+    total_obs = sum(non_empty)
+    sum_sq = sum(s * s for s in non_empty)
+    weighted_mean_size = sum_sq / total_obs
+    deff = max(1.0, 1.0 + max(0.0, weighted_mean_size - 1.0) * icc_val)
+    return deff, float(total_obs / deff)
 
 
 def _fair_coin_upper_tail(smallest: int, tosses: int) -> float:
@@ -195,22 +290,45 @@ def _conditional_sign_power(discordant: int, win_prob: float, alpha: float) -> f
 
 
 def _min_discordant_for_power(win_prob: float, alpha: float, target_power: float) -> int:
-    """Exact minimum discordant pairs d required so conditional sign-test power >= target_power."""
+    """Smallest discordant count d so conditional sign-test power >= target_power for all m >= d."""
     eff_prob = min(1.0, max(0.5001, win_prob))
     lo = 0
     hi = 8
-    while _conditional_sign_power(hi, eff_prob, alpha) < target_power:
+    while (
+        _conditional_sign_power(hi, eff_prob, alpha) < target_power
+        or _conditional_sign_power(min(hi + 1, _MAX_SAMPLE_SOLVER_N), eff_prob, alpha)
+        < target_power
+    ):
         if hi >= _MAX_SAMPLE_SOLVER_N:
             return _MAX_SAMPLE_SOLVER_N
         lo = hi
         hi = min(2 * hi, _MAX_SAMPLE_SOLVER_N)
     while hi - lo > 1:
         mid = (lo + hi) // 2
-        if _conditional_sign_power(mid, eff_prob, alpha) >= target_power:
+        if (
+            _conditional_sign_power(mid, eff_prob, alpha) >= target_power
+            and _conditional_sign_power(min(mid + 1, _MAX_SAMPLE_SOLVER_N), eff_prob, alpha)
+            >= target_power
+        ):
             hi = mid
         else:
             lo = mid
-    return hi
+
+    # Refine locally across discrete binomial sawtooth oscillations around `hi`.
+    scan_lo = max(1, hi - 64)
+    scan_hi = min(_MAX_SAMPLE_SOLVER_N, hi + 64)
+    last_under = scan_lo - 1
+    for d_cand in range(scan_lo, scan_hi + 1):
+        if _conditional_sign_power(d_cand, eff_prob, alpha) < target_power:
+            last_under = d_cand
+    candidate = min(_MAX_SAMPLE_SOLVER_N, max(1, last_under + 1))
+    while candidate < _MAX_SAMPLE_SOLVER_N and (
+        _conditional_sign_power(candidate, eff_prob, alpha) < target_power
+        or _conditional_sign_power(min(candidate + 1, _MAX_SAMPLE_SOLVER_N), eff_prob, alpha)
+        < target_power
+    ):
+        candidate += 1
+    return candidate
 
 
 def compute_paired_trinomial_power(
@@ -275,7 +393,8 @@ def compute_required_questions(
     z_alpha = NormalDist().inv_cdf(1.0 - alpha / 2.0)
     z_beta = NormalDist().inv_cdf(target_power)
     alt_sd = math.sqrt(max(0.0, eff_rate - eff_delta * eff_delta))
-    connor_n = math.ceil(((z_alpha * math.sqrt(eff_rate) + z_beta * alt_sd) / eff_delta) ** 2)
+    connor_numer = max(0.0, z_alpha * math.sqrt(eff_rate) + z_beta * alt_sd)
+    connor_n = max(1, math.ceil((connor_numer / eff_delta) ** 2))
 
     if connor_n > _EXACT_TRINOMIAL_MAX_N:
         return max(1, connor_n)
@@ -329,38 +448,77 @@ def compute_required_questions(
 def gate_paired_release(params: dict[str, Any], base_dir: Path) -> GateReport:
     """Evaluate paired wins/losses/ties with exact binomial p-values, Tango CI, and power."""
     del base_dir
-    wins = int(params.get("wins", 42))
-    losses = int(params.get("losses", 12))
-    ties = int(params.get("ties", 146))
+    raw_wins = params.get("wins", 42)
+    raw_losses = params.get("losses", 12)
+    raw_ties = params.get("ties", 146)
+    if isinstance(raw_wins, bool) or isinstance(raw_losses, bool) or isinstance(raw_ties, bool):
+        raise ValueError("wins, losses, and ties must be integers, not booleans.")
+    wins = int(raw_wins)
+    losses = int(raw_losses)
+    ties = int(raw_ties)
     min_effect = float(params.get("min_effect", 0.02))
     alpha = float(params.get("alpha", 0.05))
     target_power = float(params.get("target_power", 0.80))
+    raw_family_p = params.get("family_p_values")
 
     findings: list[Finding] = []
     total_n = wins + losses + ties
     discordant = wins + losses
 
-    if wins < 0 or losses < 0 or ties < 0 or total_n <= 0:
+    if (
+        wins < 0
+        or losses < 0
+        or ties < 0
+        or total_n <= 0
+        or not math.isfinite(min_effect)
+        or abs(min_effect) > 1.0
+        or not math.isfinite(alpha)
+        or not (0.0 < alpha < 1.0)
+        or not math.isfinite(target_power)
+        or not (0.0 < target_power < 1.0)
+    ):
         findings.append(
             Finding(
                 code="PAIRED_REGRESSION_DETECTED",
                 severity=Severity.ERROR,
-                message=f"Invalid paired counts: wins={wins}, losses={losses}, ties={ties}.",
+                message=(
+                    f"Invalid paired release parameters: wins={wins}, losses={losses}, "
+                    f"ties={ties}, min_effect={min_effect}, alpha={alpha}, "
+                    f"target_power={target_power}."
+                ),
                 subject="paired_counts",
-                remediation="Supply non-negative wins, losses, and ties with total N > 0.",
+                remediation=(
+                    "Supply non-negative wins, losses, ties (total N > 0), |min_effect| <= 1, "
+                    "and alpha, target_power strictly in (0, 1)."
+                ),
             )
         )
         return GateReport(
             gate_name="stats.paired_release_gate",
             domain=_DOMAIN,
             verdict=Verdict.FAIL,
-            summary="Invalid paired evaluation counts.",
+            summary="Invalid paired evaluation counts or significance/power thresholds.",
             findings=tuple(findings),
         )
 
     paired_diff = (wins - losses) / total_n
     p_two_sided, p_one_sided = exact_sign_test_pvalues(wins, losses)
     ci_low, ci_high = tango_paired_score_ci(wins, losses, total_n, alpha=alpha)
+    cp_low, cp_high = clopper_pearson_ci(wins, discordant, alpha=alpha)
+
+    p_effective = p_two_sided
+    holm_max_p: float | None = None
+    if raw_family_p is not None:
+        all_p = [
+            p_two_sided,
+            *[
+                float(x)
+                for x in _ensure_sequence_not_scalar_container(raw_family_p, "family_p_values")
+            ],
+        ]
+        adjusted_p = holm_bonferroni_adjust(all_p)
+        p_effective = adjusted_p[0]
+        holm_max_p = max(adjusted_p)
 
     eff_target_effect = max(abs(min_effect), 1e-4)
     obs_discordant_rate = discordant / total_n if discordant > 0 else eff_target_effect
@@ -403,7 +561,7 @@ def gate_paired_release(params: dict[str, Any], base_dir: Path) -> GateReport:
             )
         )
     elif (
-        ci_low >= 0.0 and p_two_sided < alpha and paired_diff >= min_effect
+        ci_low >= 0.0 and p_effective < alpha and paired_diff >= min_effect
     ) or non_inferiority_verified:
         verdict = Verdict.PASS
     elif sample_power < target_power:
@@ -444,6 +602,29 @@ def gate_paired_release(params: dict[str, Any], base_dir: Path) -> GateReport:
             )
         )
 
+    metrics_out: dict[str, float | int | str | bool] = {
+        "total_n": total_n,
+        "wins": wins,
+        "losses": losses,
+        "ties": ties,
+        "discordant_pairs": discordant,
+        "min_discordant_required": min_discordant_required,
+        "paired_difference": round(paired_diff, 6),
+        "ci_low": round(ci_low, 6),
+        "ci_high": round(ci_high, 6),
+        "cond_win_ci_low": round(cp_low, 6),
+        "cond_win_ci_high": round(cp_high, 6),
+        "p_value": round(p_two_sided, 8),
+        "p_value_holm_adjusted": round(p_effective, 8),
+        "p_value_one_sided": round(p_one_sided, 8),
+        "achieved_power": round(sample_power, 6),
+        "target_power": target_power,
+        "min_effect": min_effect,
+        "alpha": alpha,
+    }
+    if holm_max_p is not None:
+        metrics_out["family_holm_max_p"] = round(holm_max_p, 8)
+
     return GateReport(
         gate_name="stats.paired_release_gate",
         domain=_DOMAIN,
@@ -452,23 +633,7 @@ def gate_paired_release(params: dict[str, Any], base_dir: Path) -> GateReport:
             f"N={total_n} (W={wins}, L={losses}, T={ties}): diff={paired_diff:+.4f}, "
             f"CI=[{ci_low:+.4f}, {ci_high:+.4f}], p={p_two_sided:.4g}, power={sample_power:.3f}."
         ),
-        metrics={
-            "total_n": total_n,
-            "wins": wins,
-            "losses": losses,
-            "ties": ties,
-            "discordant_pairs": discordant,
-            "min_discordant_required": min_discordant_required,
-            "paired_difference": round(paired_diff, 6),
-            "ci_low": round(ci_low, 6),
-            "ci_high": round(ci_high, 6),
-            "p_value": round(p_two_sided, 8),
-            "p_value_one_sided": round(p_one_sided, 8),
-            "achieved_power": round(sample_power, 6),
-            "target_power": target_power,
-            "min_effect": min_effect,
-            "alpha": alpha,
-        },
+        metrics=metrics_out,
         findings=tuple(findings),
     )
 
@@ -497,16 +662,69 @@ def gate_judge_cluster_audit(params: dict[str, Any], base_dir: Path) -> GateRepo
         [1, 1, 1, 1],
         [1, 1, 1, 0],
     ]
-    raw_clusters: list[list[int]] = list(params.get("clusters", default_clusters))
+    raw_clusters_param = params.get("clusters", default_clusters)
+    raw_clusters: list[Any] = _ensure_sequence_not_scalar_container(raw_clusters_param, "clusters")
     judge_tpr = float(params.get("judge_tpr", 0.90))
     judge_fpr = float(params.get("judge_fpr", 0.10))
     min_corrected_lower_bound = float(params.get("min_corrected_lower_bound", 0.50))
+    raw_icc = params.get("icc")
 
     findings: list[Finding] = []
+    if not math.isfinite(min_corrected_lower_bound) or not (
+        0.0 <= min_corrected_lower_bound <= 1.0
+    ):
+        findings.append(
+            Finding(
+                code="CLUSTER_ADJUSTED_BOUND_BELOW_TARGET",
+                severity=Severity.ERROR,
+                message=(
+                    f"min_corrected_lower_bound ({min_corrected_lower_bound!r}) must be a "
+                    f"finite proportion in [0.0, 1.0]."
+                ),
+                subject="min_corrected_lower_bound",
+                remediation="Set min_corrected_lower_bound within [0.0, 1.0].",
+            )
+        )
+        return GateReport(
+            gate_name="stats.judge_cluster_audit",
+            domain=_DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Invalid min_corrected_lower_bound parameter.",
+            findings=tuple(findings),
+        )
+
+    explicit_icc: float | None = None
+    if raw_icc is not None:
+        if isinstance(raw_icc, bool):
+            raise ValueError("Parameter 'icc' must be a float in [0.0, 1.0], not bool.")
+        icc_cand = float(raw_icc)
+        if not math.isfinite(icc_cand) or icc_cand < 0.0 or icc_cand > 1.0:
+            findings.append(
+                Finding(
+                    code="INVALID_CLUSTER_ICC",
+                    severity=Severity.ERROR,
+                    message=f"Intra-cluster correlation icc={icc_cand!r} must lie in [0.0, 1.0].",
+                    subject="icc",
+                    measured=icc_cand if math.isfinite(icc_cand) else "non-finite",
+                    threshold="[0.0, 1.0]",
+                    remediation="Specify intra-cluster correlation ICC within [0.0, 1.0].",
+                )
+            )
+            return GateReport(
+                gate_name="stats.judge_cluster_audit",
+                domain=_DOMAIN,
+                verdict=Verdict.FAIL,
+                summary="Invalid intra-cluster correlation (ICC outside [0, 1]).",
+                findings=tuple(findings),
+            )
+        explicit_icc = icc_cand
+
     youden_j = judge_tpr - judge_fpr
 
     if (
-        not (0.0 <= judge_tpr <= 1.0)
+        not math.isfinite(judge_tpr)
+        or not math.isfinite(judge_fpr)
+        or not (0.0 <= judge_tpr <= 1.0)
         or not (0.0 <= judge_fpr <= 1.0)
         or judge_tpr <= judge_fpr + 0.05
     ):
@@ -519,7 +737,7 @@ def gate_judge_cluster_audit(params: dict[str, Any], base_dir: Path) -> GateRepo
                     f"FPR={judge_fpr:.3f}, Youden J={youden_j:.3f} <= 0.05."
                 ),
                 subject="judge_calibration",
-                measured=round(youden_j, 6),
+                measured=round(youden_j, 6) if math.isfinite(youden_j) else "non-finite",
                 threshold=0.05,
                 remediation=(
                     "Recalibrate or replace the automated judge against human-labeled "
@@ -531,16 +749,50 @@ def gate_judge_cluster_audit(params: dict[str, Any], base_dir: Path) -> GateRepo
             gate_name="stats.judge_cluster_audit",
             domain=_DOMAIN,
             verdict=Verdict.FAIL,
-            summary=f"Degenerate judge calibration (Youden J = {youden_j:.3f} <= 0.05).",
+            summary="Degenerate judge calibration (Youden J <= 0.05).",
             metrics={
-                "youden_j": round(youden_j, 6),
-                "judge_tpr": judge_tpr,
-                "judge_fpr": judge_fpr,
+                "youden_j": round(youden_j, 6) if math.isfinite(youden_j) else -1.0,
+                "judge_tpr": judge_tpr if math.isfinite(judge_tpr) else -1.0,
+                "judge_fpr": judge_fpr if math.isfinite(judge_fpr) else -1.0,
             },
             findings=tuple(findings),
         )
 
-    non_empty_clusters = [[int(x) for x in cl] for cl in raw_clusters if len(cl) > 0]
+    non_empty_clusters: list[list[int]] = []
+    for cl_idx, raw_cl in enumerate(raw_clusters):
+        cl_seq = _ensure_sequence_not_scalar_container(raw_cl, f"clusters[{cl_idx}]")
+        if not cl_seq:
+            continue
+        parsed_cluster: list[int] = []
+        for item_idx, val in enumerate(cl_seq):
+            if isinstance(val, bool):
+                parsed_cluster.append(1 if val else 0)
+            elif isinstance(val, int) and val in (0, 1):
+                parsed_cluster.append(val)
+            else:
+                findings.append(
+                    Finding(
+                        code="INVALID_CLUSTER_OBSERVATION",
+                        severity=Severity.ERROR,
+                        message=(
+                            f"Cluster {cl_idx} item {item_idx} has non-binary score {val!r}; "
+                            f"expected 0 or 1."
+                        ),
+                        subject=f"clusters[{cl_idx}][{item_idx}]",
+                        measured=repr(val),
+                        threshold="0 or 1",
+                        remediation="Binarize rubric pass/fail judge scores to 0 or 1.",
+                    )
+                )
+                return GateReport(
+                    gate_name="stats.judge_cluster_audit",
+                    domain=_DOMAIN,
+                    verdict=Verdict.FAIL,
+                    summary="Non-binary judge observation encountered in cluster audit.",
+                    findings=tuple(findings),
+                )
+        non_empty_clusters.append(parsed_cluster)
+
     n_clusters = len(non_empty_clusters)
     cluster_sizes = [len(cl) for cl in non_empty_clusters]
     cluster_sums = [sum(cl) for cl in non_empty_clusters]
@@ -570,22 +822,43 @@ def gate_judge_cluster_audit(params: dict[str, Any], base_dir: Path) -> GateRepo
     unclipped_rg = (raw_positive_rate - judge_fpr) / youden_j
     corrected_prevalence = min(1.0, max(0.0, unclipped_rg))
 
-    # i.i.d. binomial variance vs ratio-estimator cluster-robust variance.
+    # i.i.d. binomial variance vs cluster-robust variance (floored at DEFF >= 1.0).
     var_iid = raw_positive_rate * (1.0 - raw_positive_rate) / total_obs
-    if n_clusters >= 2:
-        sq_residuals = math.fsum(
-            (s_g - n_g * raw_positive_rate) ** 2
-            for s_g, n_g in zip(cluster_sums, cluster_sizes, strict=True)
-        )
-        var_cluster = (n_clusters / (n_clusters - 1.0)) * sq_residuals / (total_obs * total_obs)
+    if explicit_icc is not None:
+        deff, n_eff_float = kish_cluster_design_effect(cluster_sizes, explicit_icc)
+        var_cluster = var_iid * deff
+    elif var_iid > _ZERO_VAR_TOL:
+        if n_clusters >= 2:
+            sq_residuals = math.fsum(
+                (s_g - n_g * raw_positive_rate) ** 2
+                for s_g, n_g in zip(cluster_sums, cluster_sizes, strict=True)
+            )
+            raw_var_cluster = (
+                (n_clusters / (n_clusters - 1.0)) * sq_residuals / (total_obs * total_obs)
+            )
+        else:
+            raw_var_cluster = raw_positive_rate * (1.0 - raw_positive_rate)
+        var_cluster = max(var_iid, raw_var_cluster)
+        deff = var_cluster / var_iid
+        n_eff_float = total_obs / deff
     else:
-        var_cluster = raw_positive_rate * (1.0 - raw_positive_rate)
+        # All observations are 0 or all are 1: empirical ICC is unidentifiable (0/0),
+        # so treat each cluster conservatively as one independent unit (n_eff = n_clusters).
+        n_eff_float = float(max(1, n_clusters))
+        deff = float(total_obs / n_eff_float)
+        var_cluster = 0.0
 
-    deff = (var_cluster / var_iid) if var_iid > _ZERO_VAR_TOL else 1.0
-    se_corrected = math.sqrt(max(0.0, var_cluster)) / youden_j
-    z_95 = NormalDist().inv_cdf(0.975)
-    ci_low = min(1.0, max(0.0, corrected_prevalence - z_95 * se_corrected))
-    ci_high = min(1.0, max(0.0, corrected_prevalence + z_95 * se_corrected))
+    if var_iid <= _ZERO_VAR_TOL:
+        n_eff_int = max(1, round(n_eff_float))
+        k_eff_int = n_eff_int if raw_positive_rate >= 0.5 else 0
+        raw_low, raw_high = clopper_pearson_ci(k_eff_int, n_eff_int, alpha=0.05)
+        ci_low = min(1.0, max(0.0, (raw_low - judge_fpr) / youden_j))
+        ci_high = min(1.0, max(0.0, (raw_high - judge_fpr) / youden_j))
+    else:
+        se_corrected = math.sqrt(max(0.0, var_cluster)) / youden_j
+        z_95 = NormalDist().inv_cdf(0.975)
+        ci_low = min(1.0, max(0.0, corrected_prevalence - z_95 * se_corrected))
+        ci_high = min(1.0, max(0.0, corrected_prevalence + z_95 * se_corrected))
 
     verdict = Verdict.PASS
     if ci_low < min_corrected_lower_bound:
@@ -626,6 +899,7 @@ def gate_judge_cluster_audit(params: dict[str, Any], base_dir: Path) -> GateRepo
         metrics={
             "num_clusters": n_clusters,
             "total_observations": total_obs,
+            "effective_sample_size": round(n_eff_float, 6),
             "raw_positive_rate": round(raw_positive_rate, 6),
             "corrected_prevalence": round(corrected_prevalence, 6),
             "deff": round(deff, 6),
@@ -650,19 +924,63 @@ def gate_judge_cluster_audit(params: dict[str, Any], base_dir: Path) -> GateRepo
 def gate_sample_size_power(params: dict[str, Any], base_dir: Path) -> GateReport:
     """Verify whether observed_n meets the trinomial paired question count for target_power."""
     del base_dir
-    observed_n = int(params.get("observed_n", 200))
+    raw_obs = params.get("observed_n", 200)
+    if isinstance(raw_obs, bool):
+        raise ValueError("observed_n must be an integer, not bool.")
+    observed_n = int(raw_obs)
     delta_p = float(params.get("delta_p", 0.03))
     discordant_rate = float(params.get("discordant_rate", 0.15))
     alpha = float(params.get("alpha", 0.05))
     target_power = float(params.get("target_power", 0.80))
 
     findings: list[Finding] = []
-    required_n = compute_required_questions(
-        delta_p=delta_p,
-        discordant_rate=discordant_rate,
-        alpha=alpha,
-        target_power=target_power,
-    )
+    if observed_n < 0:
+        findings.append(
+            Finding(
+                code="INVALID_POWER_PARAMETERS",
+                severity=Severity.ERROR,
+                message=f"observed_n ({observed_n}) must be non-negative.",
+                subject="observed_n",
+                measured=observed_n,
+                threshold=0,
+                remediation="Supply a non-negative benchmark sample count observed_n >= 0.",
+            )
+        )
+        return GateReport(
+            gate_name="stats.sample_size_power",
+            domain=_DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Negative observed_n sample size.",
+            findings=tuple(findings),
+        )
+
+    try:
+        required_n = compute_required_questions(
+            delta_p=delta_p,
+            discordant_rate=discordant_rate,
+            alpha=alpha,
+            target_power=target_power,
+        )
+    except ValueError as exc:
+        findings.append(
+            Finding(
+                code="INVALID_POWER_PARAMETERS",
+                severity=Severity.ERROR,
+                message=f"Invalid sample-size power parameters: {exc}",
+                subject="delta_p",
+                remediation=(
+                    "Supply finite non-zero delta_p, discordant_rate in (0, 1], "
+                    "and alpha, target_power in (0, 1)."
+                ),
+            )
+        )
+        return GateReport(
+            gate_name="stats.sample_size_power",
+            domain=_DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Invalid trinomial power solver parameters.",
+            findings=tuple(findings),
+        )
     achieved_power = compute_paired_trinomial_power(
         n_questions=observed_n,
         delta_p=delta_p,

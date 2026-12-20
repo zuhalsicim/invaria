@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "invaria"
-version = "1.0.2"
+version = "1.0.3"
 description = "Python checks for silent numerical, physical, stereochemical, statistical, and SQL or sandbox failures when aggregate metrics pass."
 readme = "README.md"
 license = { file = "LICENSE" }

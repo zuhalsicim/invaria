@@ -497,7 +497,7 @@ async function bootPyodideKernel(wheelManifest) {
       pyodide.loadPackage(["numpy", "pydantic", "pyyaml", "sqlite3", "micropip"]),
     ]);
 
-    const wheelFilename = wheelManifest.wheel.split("/").pop() || "invaria-1.0.1-py3-none-any.whl";
+    const wheelFilename = wheelManifest.wheel.split("/").pop() || "invaria-1.0.3-py3-none-any.whl";
     const emfsWheelPath = `/tmp/${wheelFilename}`;
     pyodide.FS.writeFile(emfsWheelPath, new Uint8Array(wheelBuf));
 
@@ -829,7 +829,7 @@ async function initInvariaNote() {
     const catalog = await catalogRes.json();
     const wheelManifest = wheelRes.ok
       ? await wheelRes.json()
-      : { wheel: "wheels/invaria-1.0.2-py3-none-any.whl", version: "1.0.2" };
+      : { wheel: "wheels/invaria-1.0.3-py3-none-any.whl", version: "1.0.3" };
 
     state.catalog = catalog;
     state.gatesByName = {};

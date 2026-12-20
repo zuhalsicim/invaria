@@ -7,6 +7,7 @@ from typing import Any
 
 from invaria.core.config import GateInvocationConfig, SuiteManifest
 from invaria.core.models import (
+    INVARIA_VERSION,
     Finding,
     GateReport,
     Severity,
@@ -17,7 +18,7 @@ from invaria.core.registry import GateSpec, list_gates
 from invaria.core.runner import run_manifest, run_single_gate
 from invaria.demo import build_demo_manifest
 
-__version__ = "1.0.2"
+__version__ = INVARIA_VERSION
 
 
 def check(

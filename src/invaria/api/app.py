@@ -989,7 +989,10 @@ _LOCAL_WEB_HTML = r"""<!DOCTYPE html>
       });
       if (res.ok === false) {
         const err = await res.json();
-        setToast(`Error: ${err.detail || res.status}`);
+        const detailText = typeof err.detail === "string"
+          ? err.detail
+          : JSON.stringify(err.detail || res.status);
+        setToast(`Error: ${detailText}`);
         return;
       }
       const report = await res.json();
@@ -1068,6 +1071,18 @@ _LOCAL_WEB_HTML = r"""<!DOCTYPE html>
           `<div class="finding-note"><strong>JSON error:</strong> ${errMsg}</div>`;
         return;
       }
+      if (
+        parsedParams === null ||
+        typeof parsedParams === "boolean" ||
+        typeof parsedParams === "number" ||
+        typeof parsedParams === "string" ||
+        Array.isArray(parsedParams)
+      ) {
+        document.getElementById("pgResult").innerHTML =
+          `<div class="finding-note"><strong>JSON error:</strong> ` +
+          `Parameters must decode to a JSON object.</div>`;
+        return;
+      }
       const res = await fetch(`/v1/gates/${encodeURIComponent(gateName)}/run`, {
         method: "POST",
         headers: tenantHeaders(),
@@ -1075,7 +1090,10 @@ _LOCAL_WEB_HTML = r"""<!DOCTYPE html>
       });
       const payload = await res.json();
       if (res.ok === false) {
-        const apiErr = escapeHtml(payload.detail || res.status);
+        const detailStr = typeof payload.detail === "string"
+          ? payload.detail
+          : JSON.stringify(payload.detail || res.status);
+        const apiErr = escapeHtml(detailStr);
         document.getElementById("pgResult").innerHTML =
           `<div class="finding-note"><strong>API error:</strong> ${apiErr}</div>`;
         return;
@@ -1238,7 +1256,7 @@ def create_app(ledger_path: Path | None = None) -> FastAPI:
 
         try:
             report = run_single_gate(spec.name, gate_params)
-        except (ValueError, TypeError) as exc:
+        except (ValueError, TypeError, KeyError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         metrics.observe_gate(report)
         return report
@@ -1256,9 +1274,7 @@ def create_app(ledger_path: Path | None = None) -> FastAPI:
         scoped_manifest = manifest.model_copy(update={"tenant_id": tenant_id})
         try:
             report = run_manifest(scoped_manifest)
-        except KeyError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except ValueError as exc:
+        except (KeyError, ValueError, TypeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         metrics.observe_suite(report)
         ledger.append_run(report, tenant_id=tenant_id)

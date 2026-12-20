@@ -4,7 +4,7 @@ Invaria is a Python and NumPy package of 15 deterministic checks for numerical, 
 
 - Interactive note (runs CPython 3.12 and NumPy in WebAssembly): https://zuhalsicimkaradavut.com/invaria/
 - Hugging Face Space mirror: https://huggingface.co/spaces/ZuhalSicim/invaria
-- Python wheel (`v1.0.1` on GitHub Releases): https://github.com/zuhalsicim/invaria/releases/tag/v1.0.1
+- Python wheel (`v1.0.3` on GitHub Releases): https://github.com/zuhalsicim/invaria/releases/tag/v1.0.3
 - Companion Zenodo note: https://doi.org/10.5281/zenodo.24952062
 
 ## Fifteen checks across five domains
@@ -39,7 +39,7 @@ Invaria is a Python and NumPy package of 15 deterministic checks for numerical, 
 Install the pure-Python wheel directly from GitHub Releases, or install from a local clone with optional server and PostgreSQL extras:
 
 ```bash
-pip install https://github.com/zuhalsicim/invaria/releases/download/v1.0.1/invaria-1.0.1-py3-none-any.whl
+pip install https://github.com/zuhalsicim/invaria/releases/download/v1.0.3/invaria-1.0.3-py3-none-any.whl
 
 # Local editable install with FastAPI, PostgreSQL, and test dependencies
 pip install -e ".[dev,api,postgres]"
@@ -98,7 +98,7 @@ invaria mcp
 
 ```yaml
 - name: Run Invaria checks
-  uses: zuhalsicim/invaria@v1.0.1
+  uses: zuhalsicim/invaria@v1.0.3
   with:
     manifest: examples/invaria.toml
     format: sarif

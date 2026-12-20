@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,15 @@ from invaria.core.models import Finding, GateReport, Severity, Verdict
 from invaria.core.registry import register_gate
 
 DOMAIN = "precision"
+_FP32_MAX = float(np.finfo(np.float32).max)
+
+
+def _ensure_sequence_not_scalar_container(raw: Any, field_name: str) -> list[Any]:
+    if isinstance(raw, (str, bytes, bytearray, dict)):
+        raise ValueError(
+            f"Parameter '{field_name}' must be a sequence of numbers, not {type(raw).__name__}."
+        )
+    return list(raw)
 
 
 def _default_micro_updates() -> list[float]:
@@ -33,11 +43,41 @@ def check_float32_stagnation(params: dict[str, Any], _base_dir: Path) -> GateRep
     base_offset = float(params.get("base_offset", 288.15))
     raw_updates = params.get("updates")
     updates_list = (
-        _default_micro_updates() if raw_updates is None else [float(val) for val in raw_updates]
+        _default_micro_updates()
+        if raw_updates is None
+        else [float(val) for val in _ensure_sequence_not_scalar_container(raw_updates, "updates")]
     )
     max_drop_fraction = float(params.get("max_drop_fraction", 0.05))
     max_rel_error = float(params.get("max_rel_error", 0.05))
     suggest_shifted_origin = bool(params.get("suggest_shifted_origin", True))
+
+    if (
+        not math.isfinite(base_offset)
+        or abs(base_offset) > _FP32_MAX
+        or not math.isfinite(max_drop_fraction)
+        or max_drop_fraction < 0.0
+        or not math.isfinite(max_rel_error)
+        or max_rel_error < 0.0
+        or any(not math.isfinite(val) or abs(val) > _FP32_MAX for val in updates_list)
+    ):
+        finding = Finding(
+            code="PRECISION_NONFINITE_OR_OVERFLOW",
+            severity=Severity.ERROR,
+            message=(
+                "base_offset, thresholds, and updates must be finite and within IEEE-754 "
+                "float32 dynamic range."
+            ),
+            subject="updates",
+            remediation="Supply finite base_offset and updates within +/-3.4028235e38.",
+        )
+        return GateReport(
+            gate_name=gate_name,
+            domain=DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Non-finite or float32-overflowing inputs supplied to stagnation check.",
+            metrics={"total_steps": len(updates_list)},
+            findings=(finding,),
+        )
 
     if not updates_list:
         finding = Finding(
@@ -59,16 +99,16 @@ def check_float32_stagnation(params: dict[str, Any], _base_dir: Path) -> GateRep
     init32 = np.float32(base_offset)
     state32 = init32
     delta32 = np.float32(0.0)
-    delta64 = 0.0
-    abs_sum64 = 0.0
+    du64_terms: list[float] = []
+    abs64_terms: list[float] = []
     nonzero_steps = 0
     dropped_steps = 0
 
     for raw_du in updates_list:
         du64 = float(raw_du)
         du32 = np.float32(du64)
-        delta64 += du64
-        abs_sum64 += abs(du64)
+        du64_terms.append(du64)
+        abs64_terms.append(abs(du64))
 
         next_state32 = np.float32(np.add(state32, du32, dtype=np.float32))
         if du64 != 0.0:
@@ -78,14 +118,35 @@ def check_float32_stagnation(params: dict[str, Any], _base_dir: Path) -> GateRep
         state32 = next_state32
         delta32 = np.float32(np.add(delta32, du32, dtype=np.float32))
 
+    delta64 = math.fsum(du64_terms)
+    abs_sum64 = math.fsum(abs64_terms)
+
+    if not (np.isfinite(state32) and np.isfinite(delta32)):
+        finding = Finding(
+            code="PRECISION_NONFINITE_OR_OVERFLOW",
+            severity=Severity.ERROR,
+            message="Float32 state or shifted-origin accumulator overflowed to infinity.",
+            subject="state_accumulator",
+            remediation="Rescale physical units or accumulate in IEEE-754 float64.",
+        )
+        return GateReport(
+            gate_name=gate_name,
+            domain=DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Float32 accumulation overflowed IEEE-754 float32 range.",
+            metrics={"total_steps": len(updates_list), "nonzero_steps": nonzero_steps},
+            findings=(finding,),
+        )
+
     fp32_accumulated_delta = float(np.float64(state32) - np.float64(init32))
     shifted_accumulated_delta = float(np.float64(delta32))
     dropped_fraction = float(dropped_steps / nonzero_steps) if nonzero_steps > 0 else 0.0
 
-    denom = abs(delta64) if abs(delta64) > 1.0e-30 else max(abs_sum64, 1.0e-30)
+    net_floor = max(1.0e-30, 1.0e-12 * abs_sum64)
+    denom = abs(delta64) if abs(delta64) > net_floor else max(abs_sum64, 1.0e-30)
     fp32_rel_error = float(abs(fp32_accumulated_delta - delta64) / denom)
     shifted_fp32_rel_error = float(abs(shifted_accumulated_delta - delta64) / denom)
-    ulp_at_base = float(np.spacing(init32))
+    ulp_at_base = abs(float(np.spacing(init32)))
 
     metrics: dict[str, float | int | str | bool] = {
         "base_offset": base_offset,
@@ -186,34 +247,39 @@ def _cg_solve_float32(
     rel_tol: float,
 ) -> tuple[NDArray[np.float32], int]:
     x: NDArray[np.float32] = x0_32.copy()
-    r: NDArray[np.float32] = np.subtract(
-        rhs32,
-        _tridiag_matvec32(diag32, off32, x),
-        dtype=np.float32,
-    )
-    p: NDArray[np.float32] = r.copy()
-    rs_old = np.float32(np.dot(r, r))
     rhs_norm = float(np.linalg.norm(rhs32.astype(np.float64)))
     tol_sq = float((max(rhs_norm, 1.0e-30) * rel_tol) ** 2)
 
     iters = 0
-    for step in range(max_iter):
-        if float(rs_old) <= tol_sq:
-            break
-        ap = _tridiag_matvec32(diag32, off32, p)
-        p_ap = np.float32(np.dot(p, ap))
-        if float(p_ap) <= 1.0e-35:
-            break
-        alpha = np.float32(np.divide(rs_old, p_ap, dtype=np.float32))
-        x = np.add(x, np.multiply(alpha, p, dtype=np.float32), dtype=np.float32)
-        r = np.subtract(r, np.multiply(alpha, ap, dtype=np.float32), dtype=np.float32)
-        rs_new = np.float32(np.dot(r, r))
-        iters = step + 1
-        if float(rs_new) <= tol_sq:
-            break
-        beta = np.float32(np.divide(rs_new, rs_old, dtype=np.float32))
-        p = np.add(r, np.multiply(beta, p, dtype=np.float32), dtype=np.float32)
-        rs_old = rs_new
+    with np.errstate(over="ignore", invalid="ignore"):
+        r: NDArray[np.float32] = np.subtract(
+            rhs32,
+            _tridiag_matvec32(diag32, off32, x),
+            dtype=np.float32,
+        )
+        p: NDArray[np.float32] = r.copy()
+        rs_old = np.float32(np.dot(r, r))
+        for step in range(max_iter):
+            if not np.isfinite(rs_old) or float(rs_old) <= tol_sq:
+                break
+            ap = _tridiag_matvec32(diag32, off32, p)
+            p_ap = np.float32(np.dot(p, ap))
+            if not np.isfinite(p_ap) or float(p_ap) <= 1.0e-35:
+                break
+            alpha = np.float32(np.divide(rs_old, p_ap, dtype=np.float32))
+            if not np.isfinite(alpha):
+                break
+            x = np.add(x, np.multiply(alpha, p, dtype=np.float32), dtype=np.float32)
+            r = np.subtract(r, np.multiply(alpha, ap, dtype=np.float32), dtype=np.float32)
+            rs_new = np.float32(np.dot(r, r))
+            iters = step + 1
+            if not np.isfinite(rs_new) or float(rs_new) <= tol_sq:
+                break
+            beta = np.float32(np.divide(rs_new, rs_old, dtype=np.float32))
+            if not np.isfinite(beta):
+                break
+            p = np.add(r, np.multiply(beta, p, dtype=np.float32), dtype=np.float32)
+            rs_old = rs_new
 
     return x, iters
 
@@ -240,15 +306,19 @@ def check_krylov_defect(params: dict[str, Any], _base_dir: Path) -> GateReport:
         diag_list = [4.0] * 24
         rhs_list = [1.0] * 24
     elif raw_diag is None and raw_rhs is not None:
-        rhs_list = [float(val) for val in raw_rhs]
+        rhs_list = [float(val) for val in _ensure_sequence_not_scalar_container(raw_rhs, "rhs")]
         diag_list = [4.0] * len(rhs_list)
     elif raw_rhs is None and raw_diag is not None:
-        diag_list = [float(val) for val in raw_diag]
+        diag_list = [
+            float(val) for val in _ensure_sequence_not_scalar_container(raw_diag, "matrix_diag")
+        ]
         rhs_list = [1.0] * len(diag_list)
     else:
         assert raw_diag is not None and raw_rhs is not None
-        diag_list = [float(val) for val in raw_diag]
-        rhs_list = [float(val) for val in raw_rhs]
+        diag_list = [
+            float(val) for val in _ensure_sequence_not_scalar_container(raw_diag, "matrix_diag")
+        ]
+        rhs_list = [float(val) for val in _ensure_sequence_not_scalar_container(raw_rhs, "rhs")]
 
     n_dim = len(diag_list)
     if n_dim == 0 or len(rhs_list) != n_dim:
@@ -268,6 +338,41 @@ def check_krylov_defect(params: dict[str, Any], _base_dir: Path) -> GateReport:
             verdict=Verdict.FAIL,
             summary="Krylov system dimensions are empty or mismatched.",
             metrics={"dimension": n_dim, "rhs_length": len(rhs_list)},
+            findings=(finding,),
+        )
+
+    max_iter = int(params.get("max_iter", max(4 * n_dim, 64)))
+    cg_tol = float(params.get("cg_tol", 1.0e-7))
+
+    if (
+        not math.isfinite(off_diag)
+        or abs(off_diag) > _FP32_MAX
+        or not math.isfinite(base_background)
+        or abs(base_background) > _FP32_MAX
+        or not math.isfinite(max_rel_residual)
+        or max_rel_residual <= 0.0
+        or not math.isfinite(cg_tol)
+        or cg_tol <= 0.0
+        or max_iter <= 0
+        or any(not math.isfinite(v) or abs(v) > _FP32_MAX for v in diag_list)
+        or any(not math.isfinite(v) or abs(v) > _FP32_MAX for v in rhs_list)
+    ):
+        finding = Finding(
+            code="KRYLOV_INVALID_SYSTEM",
+            severity=Severity.ERROR,
+            message=(
+                "Krylov system entries, background guess, and tolerances must be finite, "
+                "strictly positive where required, and representable in IEEE-754 float32."
+            ),
+            subject="matrix_diag",
+            remediation="Pass finite float32-range matrix/RHS values and positive tolerances.",
+        )
+        return GateReport(
+            gate_name=gate_name,
+            domain=DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Non-finite, overflowing, or non-positive Krylov solver parameters.",
+            metrics={"dimension": n_dim},
             findings=(finding,),
         )
 
@@ -302,9 +407,6 @@ def check_krylov_defect(params: dict[str, Any], _base_dir: Path) -> GateReport:
             findings=(finding,),
         )
 
-    max_iter = int(params.get("max_iter", max(4 * n_dim, 64)))
-    cg_tol = float(params.get("cg_tol", 1.0e-7))
-
     diag32: NDArray[np.float32] = diag64.astype(np.float32)
     off32 = np.float32(off_diag)
     rhs32: NDArray[np.float32] = rhs64.astype(np.float32)
@@ -320,18 +422,47 @@ def check_krylov_defect(params: dict[str, Any], _base_dir: Path) -> GateReport:
     )
 
     x32_as_64: NDArray[np.float64] = x32.astype(np.float64)
+    if not np.all(np.isfinite(x32_as_64)):
+        finding = Finding(
+            code="FLOAT32_KRYLOV_RESIDUAL_STALL",
+            severity=Severity.ERROR,
+            message=(
+                f"Float32 CG inner products overflowed IEEE-754 float32 dynamic range from "
+                f"background x0={base_background:g}."
+            ),
+            subject="krylov_cg_solver",
+            remediation=(
+                "Shift out the large background guess before solving in float32 or accumulate "
+                "CG inner products in float64."
+            ),
+        )
+        return GateReport(
+            gate_name=gate_name,
+            domain=DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Float32 CG inner products overflowed IEEE-754 float32 range.",
+            metrics={"dimension": n_dim, "min_eigenvalue": min_eig, "cg_iterations": cg_iters},
+            findings=(finding,),
+        )
+
     residual_fp32_true64 = rhs64 - _tridiag_matvec64(diag64, off_diag, x32_as_64)
 
     d0_32: NDArray[np.float32] = np.zeros(n_dim, dtype=np.float32)
-    d32, defect_iters = _cg_solve_float32(
-        diag32=diag32,
-        off32=off32,
-        rhs32=residual_fp32_true64.astype(np.float32),
-        x0_32=d0_32,
-        max_iter=max_iter,
-        rel_tol=cg_tol,
-    )
-    x_corr64: NDArray[np.float64] = x32_as_64 + d32.astype(np.float64)
+    res_as_32: NDArray[np.float32] = residual_fp32_true64.astype(np.float32)
+    if np.all(np.isfinite(res_as_32)):
+        d32, defect_iters = _cg_solve_float32(
+            diag32=diag32,
+            off32=off32,
+            rhs32=res_as_32,
+            x0_32=d0_32,
+            max_iter=max_iter,
+            rel_tol=cg_tol,
+        )
+        d64 = d32.astype(np.float64)
+        x_corr64: NDArray[np.float64] = x32_as_64 + d64 if np.all(np.isfinite(d64)) else x32_as_64
+    else:
+        defect_iters = 0
+        x_corr64 = x32_as_64
     residual_corr64 = rhs64 - _tridiag_matvec64(diag64, off_diag, x_corr64)
 
     rhs_norm64 = max(float(np.linalg.norm(rhs64)), 1.0e-30)
@@ -472,12 +603,16 @@ def check_quantization_collapse(params: dict[str, Any], _base_dir: Path) -> Gate
     raw_quant = params.get("quant_outputs")
 
     fp32_list = (
-        [0.1 * idx for idx in range(16)] if raw_fp32 is None else [float(val) for val in raw_fp32]
+        [0.1 * idx for idx in range(16)]
+        if raw_fp32 is None
+        else [float(val) for val in _ensure_sequence_not_scalar_container(raw_fp32, "fp32_outputs")]
     )
     quant_list = (
         [0.1 * idx + (0.002 if idx % 2 == 0 else -0.002) for idx in range(len(fp32_list))]
         if raw_quant is None
-        else [float(val) for val in raw_quant]
+        else [
+            float(val) for val in _ensure_sequence_not_scalar_container(raw_quant, "quant_outputs")
+        ]
     )
 
     max_rmse = float(params.get("max_rmse", 0.15))
@@ -501,6 +636,35 @@ def check_quantization_collapse(params: dict[str, Any], _base_dir: Path) -> Gate
             verdict=Verdict.FAIL,
             summary="Invalid output vector lengths for quantization audit.",
             metrics={"fp32_len": len(fp32_list), "quant_len": len(quant_list)},
+            findings=(finding,),
+        )
+
+    if (
+        not math.isfinite(max_rmse)
+        or max_rmse < 0.0
+        or not math.isfinite(min_spearman_rho)
+        or min_spearman_rho > 1.0
+        or not math.isfinite(max_contact_f1_drop)
+        or max_contact_f1_drop < 0.0
+        or any(not math.isfinite(v) for v in fp32_list)
+        or any(not math.isfinite(v) for v in quant_list)
+    ):
+        finding = Finding(
+            code="QUANT_INVALID_OUTPUT_VECTORS",
+            severity=Severity.ERROR,
+            message=(
+                "fp32_outputs, quant_outputs, and quantization thresholds must be finite "
+                "with max_rmse >= 0, min_spearman_rho <= 1, and max_contact_f1_drop >= 0."
+            ),
+            subject="quant_outputs",
+            remediation="Remove NaN/Inf predictions and use valid threshold ranges.",
+        )
+        return GateReport(
+            gate_name=gate_name,
+            domain=DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Non-finite outputs or invalid quantization thresholds.",
+            metrics={"num_samples": len(fp32_list)},
             findings=(finding,),
         )
 
@@ -576,24 +740,38 @@ def check_quantization_collapse(params: dict[str, Any], _base_dir: Path) -> Gate
                 )
             )
         else:
-            ref_mat = np.asarray(raw_fp32_contacts, dtype=np.int64) > 0
-            quant_mat = np.asarray(raw_quant_contacts, dtype=np.int64) > 0
-            if ref_mat.shape != quant_mat.shape or ref_mat.size == 0:
+            try:
+                ref_num = np.asarray(raw_fp32_contacts, dtype=np.float64)
+                quant_num = np.asarray(raw_quant_contacts, dtype=np.float64)
+            except (ValueError, TypeError):
+                ref_num = np.empty((0,), dtype=np.float64)
+                quant_num = np.empty((0,), dtype=np.float64)
+            if (
+                ref_num.ndim != 2
+                or quant_num.ndim != 2
+                or ref_num.shape != quant_num.shape
+                or ref_num.size == 0
+                or not np.all(np.isfinite(ref_num))
+                or not np.all(np.isfinite(quant_num))
+            ):
                 findings.append(
                     Finding(
                         code="QUANT_CONTACT_SHAPE_MISMATCH",
                         severity=Severity.ERROR,
                         message=(
-                            f"Contact map shapes do not match or are empty: "
-                            f"{ref_mat.shape} vs {quant_mat.shape}."
+                            f"Contact map shapes must be matching finite 2D matrices, got "
+                            f"{ref_num.shape} vs {quant_num.shape}."
                         ),
                         subject="quant_contacts",
                         remediation=(
-                            "Ensure fp32_contacts and quant_contacts share identical shape."
+                            "Ensure fp32_contacts and quant_contacts are finite 2D matrices "
+                            "sharing identical shape."
                         ),
                     )
                 )
             else:
+                ref_mat = ref_num > 0.0
+                quant_mat = quant_num > 0.0
                 contact_f1 = _binary_contact_f1(ref_mat, quant_mat)
                 contact_f1_drop = float(1.0 - contact_f1)
                 if contact_f1_drop > max_contact_f1_drop:
