@@ -14,10 +14,10 @@ if TYPE_CHECKING:
 
 DOMAIN_LABELS: dict[str, str] = {
     "precision": "Precision",
-    "physics_sim": "Physics & Sim",
-    "bio_imaging": "Bio & Imaging",
-    "stats_eval": "Stats & Eval",
-    "agent_data_safety": "Agent & Data Safety",
+    "physics_sim": "Physics & Simulation",
+    "bio_imaging": "Biomolecular Geometry",
+    "stats_eval": "Statistical Power",
+    "agent_data_safety": "Sandbox & SQL Parity",
 }
 
 DOMAIN_ORDER: tuple[str, ...] = (
@@ -210,7 +210,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "physics.thermal_conservation": GateCatalogEntry(
         gate_name="physics.thermal_conservation",
         domain="physics_sim",
-        domain_label="Physics & Sim",
+        domain_label="Physics & Simulation",
         plain_title="Steady-State Thermal Energy Conservation",
         plain_why=(
             "Neural and quantized thermal surrogates often post low interior temperature MAE "
@@ -279,7 +279,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "physics.jbeam_2000hz_stability": GateCatalogEntry(
         gate_name="physics.jbeam_2000hz_stability",
         domain="physics_sim",
-        domain_label="Physics & Sim",
+        domain_label="Physics & Simulation",
         plain_title="2000 Hz Explicit Verlet & Gershgorin Graph Stability",
         plain_why=(
             "In 2000 Hz explicit soft-body physics, every individual beam can satisfy a pairwise "
@@ -342,7 +342,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "physics.degradation_window_drift": GateCatalogEntry(
         gate_name="physics.degradation_window_drift",
         domain="physics_sim",
-        domain_label="Physics & Sim",
+        domain_label="Physics & Simulation",
         plain_title="Knee-Point Degradation Window Drift",
         plain_why=(
             "Batteries and hardware components often fade gently for many cycles before entering "
@@ -394,7 +394,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "bio.structure_stereochemistry": GateCatalogEntry(
         gate_name="bio.structure_stereochemistry",
         domain="bio_imaging",
-        domain_label="Bio & Imaging",
+        domain_label="Biomolecular Geometry",
         plain_title="Biomolecular Stereochemistry, Pocket Bounds & Seed Stability",
         plain_why=(
             "Generative protein models and preprocessing pipelines can emit mirror-image "
@@ -461,7 +461,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "bio.e3_equivariance": GateCatalogEntry(
         gate_name="bio.e3_equivariance",
         domain="bio_imaging",
-        domain_label="Bio & Imaging",
+        domain_label="Biomolecular Geometry",
         plain_title="Proper SO(3) & SE(3) Symmetry Consistency",
         plain_why=(
             "3D molecular and medical-imaging networks easily pick up axis-aligned shortcuts "
@@ -521,7 +521,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "bio.morozov_tomography": GateCatalogEntry(
         gate_name="bio.morozov_tomography",
         domain="bio_imaging",
-        domain_label="Bio & Imaging",
+        domain_label="Biomolecular Geometry",
         plain_title="Morozov Discrepancy Principle for Inverse Reconstruction",
         plain_why=(
             "Learned tomographic and optical reconstructions can score well on perceptual "
@@ -584,7 +584,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "stats.paired_release_gate": GateCatalogEntry(
         gate_name="stats.paired_release_gate",
         domain="stats_eval",
-        domain_label="Stats & Eval",
+        domain_label="Statistical Power",
         plain_title="Exact Sign-Test & Tango Paired Score Release Gate",
         plain_why=(
             "Promoting a model or solver because its average score nudged up on a small test set "
@@ -643,7 +643,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "stats.judge_cluster_audit": GateCatalogEntry(
         gate_name="stats.judge_cluster_audit",
         domain="stats_eval",
-        domain_label="Stats & Eval",
+        domain_label="Statistical Power",
         plain_title="Rogan-Gladen & Cluster-Robust Judge Calibration",
         plain_why=(
             "Automated evaluators make false-positive and false-negative grading errors, and "
@@ -705,7 +705,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "stats.sample_size_power": GateCatalogEntry(
         gate_name="stats.sample_size_power",
         domain="stats_eval",
-        domain_label="Stats & Eval",
+        domain_label="Statistical Power",
         plain_title="Trinomial Paired Benchmark Power & Sample-Size Solver",
         plain_why=(
             "A 120-item benchmark cannot reliably detect a 3% accuracy regression when 15% of "
@@ -757,7 +757,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "safety.python_sandbox_diff": GateCatalogEntry(
         gate_name="safety.python_sandbox_diff",
         domain="agent_data_safety",
-        domain_label="Agent & Data Safety",
+        domain_label="Sandbox & SQL Parity",
         plain_title="Restricted Python Sandbox Differential Semantics",
         plain_why=(
             "Agent execution sandboxes and JSON bridges frequently normalize -0.0 to +0.0, turn "
@@ -798,7 +798,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "safety.pii_masking_roundtrip": GateCatalogEntry(
         gate_name="safety.pii_masking_roundtrip",
         domain="agent_data_safety",
-        domain_label="Agent & Data Safety",
+        domain_label="Sandbox & SQL Parity",
         plain_title="Zero-Leak PII Masking & Placeholder Roundtrip",
         plain_why=(
             "Privacy pipelines fail at both ends: incomplete redaction leaks raw names, emails, "
@@ -856,7 +856,7 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
     "safety.rag_sql_integrity": GateCatalogEntry(
         gate_name="safety.rag_sql_integrity",
         domain="agent_data_safety",
-        domain_label="Agent & Data Safety",
+        domain_label="Sandbox & SQL Parity",
         plain_title="Table-Aware RAG Chunking & Read-Only SQL Execution Drift",
         plain_why=(
             "Fixed-window document chunkers slice Markdown tables away from their headers so "

@@ -158,7 +158,7 @@ class SuiteReport(BaseModel):
                     "tool": {
                         "driver": {
                             "name": "Invaria",
-                            "version": "1.0.0",
+                            "version": "1.0.1",
                             "informationUri": "https://github.com/zuhalsicim/invaria",
                             "rules": list(rules_by_id.values()),
                         }

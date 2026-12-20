@@ -1,4 +1,4 @@
-"""Tests for v1.0.0 static Pyodide WASM playground build, Python bridge, and Emscripten runtime."""
+"""Tests for v1.0.1 static Pyodide WASM web note build, Python bridge, and Emscripten runtime."""
 
 from __future__ import annotations
 
@@ -38,7 +38,8 @@ def test_pyproject_dependabot_devcontainer_and_workflows_v1_hygiene() -> None:
     pyproject = tomllib.loads(pyproject_raw.decode("utf-8"))
 
     proj = pyproject["project"]
-    assert proj["version"] == "1.0.0"
+    assert proj["version"] == "1.0.1"
+    assert "control plane" not in proj["description"].lower()
     assert proj["urls"]["Homepage"] == "https://zuhalsicimkaradavut.com/invaria/"
     deps = set(proj["dependencies"])
     assert {"numpy>=2.4.0", "pydantic>=2.14.4", "PyYAML>=6.0.2"} <= deps
@@ -96,7 +97,7 @@ def test_build_web_bundle_generates_wheel_catalog_and_clean_assets(tmp_path: Pat
     build_web = _load_build_web_module()
     dist_dir = build_web.build_web_bundle(repo_root=REPO_ROOT, out_dir=tmp_path / "web_dist")
 
-    wheel_file = dist_dir / "wheels" / "invaria-1.0.0-py3-none-any.whl"
+    wheel_file = dist_dir / "wheels" / "invaria-1.0.1-py3-none-any.whl"
     assert wheel_file.is_file()
     with zipfile.ZipFile(wheel_file) as zf:
         names = set(zf.namelist())
@@ -106,12 +107,12 @@ def test_build_web_bundle_generates_wheel_catalog_and_clean_assets(tmp_path: Pat
 
     manifest = json.loads((dist_dir / "wheel-manifest.json").read_text(encoding="utf-8"))
     assert manifest == {
-        "wheel": "wheels/invaria-1.0.0-py3-none-any.whl",
-        "version": "1.0.0",
+        "wheel": "wheels/invaria-1.0.1-py3-none-any.whl",
+        "version": "1.0.1",
     }
 
     catalog = json.loads((dist_dir / "catalog.json").read_text(encoding="utf-8"))
-    assert catalog["version"] == "1.0.0"
+    assert catalog["version"] == "1.0.1"
     assert catalog["gate_count"] == 15
     assert len(catalog["gates"]) == 15
 
@@ -153,38 +154,67 @@ def test_build_web_bundle_generates_wheel_catalog_and_clean_assets(tmp_path: Pat
     html_text = (dist_dir / "index.html").read_text(encoding="utf-8")
     body_after_doctype = html_text.split("<!DOCTYPE html>", 1)[1]
     assert "!" not in body_after_doctype
+    for banned in ("Control Plane", "Mission Control", "Epistemic", "Live Browser Playground"):
+        assert banned.lower() not in html_text.lower()
     for required_ui in (
-        "Invaria v1.0.0 Live Browser Playground",
-        "Runtime: Loading CPython + NumPy WASM...",
+        "Fifteen Checks for Silent Failures When Aggregate Metrics Pass",
+        "Python in browser: loading CPython 3.12 + NumPy...",
+        "Dark theme",
+        'localStorage.getItem("theme")',
+        "https://huggingface.co/spaces/ZuhalSicim/invaria",
+        "https://doi.org/10.5281/zenodo.24952062",
+        'target="_blank"',
+        'rel="noopener noreferrer"',
+        "1. Test a single check in Python",
+        "2. Why four outcomes instead of pass or fail",
+        "3. Run a multi-check TOML suite and inspect the hash-chained log",
+        "4. Use from Python, CLI, or CI",
         "PASS",
         "HOLD",
         "INSUFFICIENT_POWER",
         "FAIL",
-        "What Silent Bug It Catches",
-        "Load Passing Preset",
-        "Load Buggy Preset",
-        "Run Gate in Browser",
-        "Run Passing Baseline (All 15 Gates)",
-        "Run Silent-Bug Audit (Catch 5 Hidden Failures)",
-        "Run Custom TOML Manifest in Browser",
-        "All Domains",
+        "What goes wrong",
+        "Valid input",
+        "Silent-bug input",
+        "Run check in Python",
+        "Run 15-check valid baseline",
+        "Run 5 hidden-bug examples",
+        "Run TOML manifest in Python",
+        "All domains",
         "Precision",
-        "Physics &amp; Sim",
-        "Biomolecular",
+        "Physics &amp; Simulation",
+        "Biomolecular Geometry",
         "Statistical Power",
-        "Agent &amp; Data Safety",
+        "Sandbox &amp; SQL Parity",
         "Download SARIF 2.1.0",
-        "Copy Markdown Report",
+        "Copy Markdown",
     ):
         assert required_ui in html_text
 
     css_text = (dist_dir / "styles.css").read_text(encoding="utf-8")
-    assert "overflow-x: hidden" in css_text
-    assert "min-width: 0" in css_text
+    for required_css in (
+        "--bg: #faf8f5;",
+        "--card: #ffffff;",
+        "--subtle: #f3f1ec;",
+        "--ink: #18181b;",
+        "--muted: #52525b;",
+        "--border: #e4e4e7;",
+        "--teal: #0f766e;",
+        "--red: #c83e2b;",
+        "--amber: #b45309;",
+        "--blue: #1d4ed8;",
+        '[data-theme="dark"]',
+        "max-width: 980px;",
+        "overflow-x: hidden",
+        "min-width: 0",
+    ):
+        assert required_css in css_text
+    assert "box-shadow" not in css_text
+    assert "gradient(" not in css_text
     assert "!" not in css_text
 
     js_text = (dist_dir / "app.js").read_text(encoding="utf-8")
-    assert "Runtime: Live CPython + NumPy (WASM Ready)" in js_text
+    assert "Python in browser: CPython 3.12 + NumPy ready" in js_text
     # Ensure zero prose exclamation marks (only !== in JS comparison operators)
     assert "!" not in js_text.replace("!==", "")
 
@@ -196,7 +226,7 @@ def test_embedded_pyodide_python_bridge_executes_gates_negative_zero_and_toml(
     match = re.search(r"const PYTHON_BRIDGE_INIT = `([\s\S]*?)`;", app_js)
     assert match is not None
     bridge_code = match.group(1).replace(
-        "/tmp/invaria_playground_ledger.sqlite3",
+        "/tmp/invaria_browser_ledger.sqlite3",
         (tmp_path / "wasm_bridge.sqlite3").as_posix(),
     )
 

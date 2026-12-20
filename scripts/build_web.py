@@ -1,4 +1,4 @@
-"""Build the static Invaria v1.0.0 Pyodide WebAssembly browser playground into web/dist/."""
+"""Build the static Invaria Pyodide WebAssembly web bundle into web/dist/."""
 
 from __future__ import annotations
 
@@ -27,13 +27,13 @@ from invaria.core.runner import run_manifest, run_single_gate  # noqa: E402
 from invaria.demo import build_demo_manifest  # noqa: E402
 from invaria.storage.ledger import SqliteAuditLedger  # noqa: E402
 
-PLAYGROUND_DOMAIN_PILLS: tuple[tuple[str, str], ...] = (
-    ("all", "All Domains"),
+WEB_DOMAIN_FILTERS: tuple[tuple[str, str], ...] = (
+    ("all", "All domains"),
     ("precision", "Precision"),
-    ("physics_sim", "Physics & Sim"),
-    ("bio_imaging", "Biomolecular"),
+    ("physics_sim", "Physics & Simulation"),
+    ("bio_imaging", "Biomolecular Geometry"),
     ("stats_eval", "Statistical Power"),
-    ("agent_data_safety", "Agent & Data Safety"),
+    ("agent_data_safety", "Sandbox & SQL Parity"),
 )
 
 STATIC_WEB_ASSETS: tuple[str, ...] = (
@@ -129,9 +129,7 @@ def _build_catalog_payload(repo_root: Path) -> dict[str, Any]:
     return {
         "version": __version__,
         "gate_count": len(ordered_gates),
-        "domains": [
-            {"id": dom_id, "label": dom_label} for dom_id, dom_label in PLAYGROUND_DOMAIN_PILLS
-        ],
+        "domains": [{"id": dom_id, "label": dom_label} for dom_id, dom_label in WEB_DOMAIN_FILTERS],
         "gates": ordered_gates,
         "precomputed_suites": {
             "passing": {
@@ -199,8 +197,7 @@ def main() -> int:
     manifest_path = dist_dir / "wheel-manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     sys.stdout.write(
-        f"Built Invaria v{manifest['version']} browser playground in {dist_dir} "
-        f"({manifest['wheel']}).\n"
+        f"Built Invaria v{manifest['version']} web bundle in {dist_dir} ({manifest['wheel']}).\n"
     )
     sys.stdout.flush()
     return 0

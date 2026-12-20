@@ -5,288 +5,326 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta
     name="description"
-    content="Zero-install interactive browser playground for Invaria v1.0.0 running CPython 3.12, NumPy, Pydantic, and SQLite inside WebAssembly."
+    content="Interactive scientific note and Python package for catching silent numerical, physical, stereochemical, statistical, and SQL or sandbox failures when aggregate metrics pass."
   />
-  <title>Invaria v1.0.0 Live Browser Playground</title>
+  <meta name="author" content="Zuhal Karadavut" />
+  <title>Invaria: Fifteen Checks for Silent Failures When Aggregate Metrics Pass | Zuhal Karadavut</title>
   <link rel="stylesheet" href="./styles.css" />
+  <script>
+    try {
+      const savedTheme = localStorage.getItem("theme");
+      if (savedTheme === "light" || savedTheme === "dark") {
+        document.documentElement.dataset.theme = savedTheme;
+      }
+    } catch (_err) {
+      // Storage unavailable in restricted iframe; system preference applies.
+    }
+  </script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-row">
-        <h1>Invaria v1.0.0 Live Browser Playground</h1>
-        <span class="version-chip">PEP 561 Typed &bull; 5 Packs &bull; 15 Gates</span>
-      </div>
-      <p>
-        Scientific, Physical, Biomolecular, Statistical &amp; Agent Invariant Control Plane
-        Running Real CPython + NumPy in WebAssembly
-      </p>
-    </div>
-    <div class="topbar-right">
-      <div id="runtimeBadge" class="runtime-badge runtime-loading" role="status" aria-live="polite">
-        <span id="runtimeDot" class="runtime-dot"></span>
-        <span id="runtimeText">Runtime: Loading CPython + NumPy WASM...</span>
-      </div>
-      <nav class="nav-links" aria-label="Project Links">
+  <main class="wrap">
+    <nav class="top-nav" aria-label="Breadcrumb">
+      <div class="top-nav-crumbs">
         <a
-          href="https://github.com/zuhalsicim/invaria"
+          href="https://zuhalsicimkaradavut.com/"
           target="_blank"
           rel="noopener noreferrer"
-          class="nav-link"
-        >GitHub Repo</a>
-        <a
-          href="https://github.com/zuhalsicim/invaria/releases/tag/v1.0.0"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="nav-link nav-link-primary"
-        >v1.0.0 Release</a>
-      </nav>
-    </div>
-  </header>
+        >Zuhal Karadavut</a>
+        <span aria-hidden="true">/</span>
+        <span>Invaria</span>
+      </div>
+      <div class="top-nav-tools">
+        <span id="runtimeText" class="runtime-status" role="status" aria-live="polite">
+          Python in browser: loading CPython 3.12 + NumPy...
+        </span>
+        <button id="themeToggle" class="theme-btn" type="button">Dark theme</button>
+      </div>
+    </nav>
 
-  <main class="container">
+    <div class="eyebrow">
+      Interactive Note &middot; Numerical, Physical &amp; Statistical Checks in Python
+    </div>
+    <h1>Fifteen Checks for Silent Failures When Aggregate Metrics Pass</h1>
+    <p class="lede">
+      A solver or quantized model can pass standard test suites while losing small state updates to
+      float32 rounding, breaking heat conservation, inverting amino-acid chirality, or marking a
+      20-question evaluation green without enough statistical power. Pick any check below, edit its
+      input JSON, and run the real Python and NumPy package in your browser through WebAssembly.
+    </p>
+
+    <div class="link-strip">
+      <a
+        class="link-pill primary"
+        href="https://github.com/zuhalsicim/invaria"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Source on GitHub (invaria)</a>
+      <a
+        class="link-pill"
+        href="https://huggingface.co/spaces/ZuhalSicim/invaria"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Hugging Face Space</a>
+      <a
+        class="link-pill"
+        href="https://github.com/zuhalsicim/invaria/releases"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Release v1.0.1 (Python Wheel)</a>
+      <a
+        class="link-pill"
+        href="https://doi.org/10.5281/zenodo.24952062"
+        target="_blank"
+        rel="noopener noreferrer"
+      >Companion Zenodo Note</a>
+      <a
+        class="link-pill"
+        href="https://zuhalsicimkaradavut.com/"
+        target="_blank"
+        rel="noopener noreferrer"
+      >All Projects</a>
+    </div>
+
     <div id="runtimeBanner" class="runtime-banner" hidden></div>
 
-    <section class="section-block" aria-labelledby="legendHeading">
-      <div class="section-head">
-        <h2 id="legendHeading" class="section-title">
-          Four-State Epistemic Verdict Model
-        </h2>
-        <p class="section-sub">
-          Binary pass/fail suites mark underpowered benchmarks and rescued surrogate breaches green.
-          Invaria separates verified invariants from ambiguous or underpowered evidence.
-        </p>
-      </div>
-      <div class="legend-grid">
-        <article class="legend-card">
-          <div class="legend-top">
-            <span class="pill pill-PASS">PASS</span>
-            <span class="legend-code">Exit 0</span>
-          </div>
-          <p>
-            Domain invariant holds within numerical, physical, stereochemical, statistical,
-            and safety tolerances.
-          </p>
-        </article>
-        <article class="legend-card">
-          <div class="legend-top">
-            <span class="pill pill-HOLD">HOLD</span>
-            <span class="legend-code">Exit 2 (Blocking)</span>
-          </div>
-          <p>
-            Borderline practical effect size or runtime conservation breach safely intercepted
-            by an exact solver fallback. Blocks silent promotion.
-          </p>
-        </article>
-        <article class="legend-card">
-          <div class="legend-top">
-            <span class="pill pill-INSUFFICIENT_POWER">INSUFFICIENT_POWER</span>
-            <span class="legend-code">Exit 2 (Blocking)</span>
-          </div>
-          <p>
-            Paired sample count or observation window lacks statistical power (1 - beta) to rule
-            out regressions, preventing false green builds on tiny eval sets.
-          </p>
-        </article>
-        <article class="legend-card">
-          <div class="legend-top">
-            <span class="pill pill-FAIL">FAIL</span>
-            <span class="legend-code">Exit 2 (Blocking)</span>
-          </div>
-          <p>
-            Invariant violated with exact measured drift, thresholds, minimized reproducer,
-            and concrete remediation advice.
-          </p>
-        </article>
-      </div>
-    </section>
+    <section aria-labelledby="secSingleCheck">
+      <h2 id="secSingleCheck">1. Test a single check in Python</h2>
+      <p>
+        Choose one of the 15 checks across the five domains, compare a valid input against a silent
+        failure case, or edit the JSON parameters before running <code>invaria.check(...)</code> in
+        CPython 3.12 and NumPy.
+      </p>
 
-    <section class="section-block" aria-labelledby="playgroundHeading">
-      <div class="section-head">
-        <h2 id="playgroundHeading" class="section-title">
-          Interactive Single-Gate Playground
-        </h2>
-        <p class="section-sub">
-          Inspect any of the 15 domain gates, toggle passing or silent-bug presets, edit JSON
-          parameters freely, and execute <code>invaria.check(gate, **params)</code> in your browser.
-        </p>
-      </div>
+      <div class="panel">
+        <div class="split-grid">
+          <div class="col">
+            <label for="pgGateSelect" class="field-label">
+              Check (15 checks across 5 domains)
+            </label>
+            <select id="pgGateSelect" class="field-select"></select>
 
-      <div class="playground-grid">
-        <div class="pg-col">
-          <label for="pgGateSelect" class="field-label">
-            Select Verification Gate (15 Gates Across 5 Domains):
-          </label>
-          <select id="pgGateSelect" class="pg-select"></select>
-
-          <div class="pg-why-box">
-            <div class="pg-why-label">What Silent Bug It Catches</div>
-            <div id="pgWhyText" class="pg-why-text">
-              Loading gate catalog...
+            <div class="note-box">
+              <div class="note-heading">What goes wrong</div>
+              <p id="pgWhyText" class="note-text">Loading check catalog...</p>
+              <div class="note-heading note-heading-spaced">Key parameters</div>
+              <ul id="pgParamList" class="param-list"></ul>
             </div>
-            <div class="pg-why-label pg-param-heading">Key Parameters</div>
-            <ul id="pgParamList" class="pg-param-list"></ul>
+
+            <div class="toolbar">
+              <button id="btnLoadPassing" class="btn" type="button">Valid input</button>
+              <button id="btnLoadBuggy" class="btn" type="button">Silent-bug input</button>
+              <button id="btnRunGate" class="btn primary" type="button">
+                Run check in Python
+              </button>
+            </div>
+
+            <label for="pgParams" class="field-label field-label-spaced">
+              Input parameters (JSON)
+            </label>
+            <textarea id="pgParams" class="code-input" spellcheck="false">{}</textarea>
           </div>
 
-          <div class="pg-actions">
-            <button id="btnLoadPassing" type="button">Load Passing Preset</button>
-            <button id="btnLoadBuggy" type="button">Load Buggy Preset</button>
-            <button id="btnRunGate" class="btn-accent" type="button">Run Gate in Browser</button>
-          </div>
+          <div class="col">
+            <div class="field-label">Measured result</div>
+            <div id="pgResult" class="result-box">
+              <div class="empty-hint">Loading precomputed check output...</div>
+            </div>
 
-          <label for="pgParams" class="field-label field-label-spaced">
-            Editable Gate Parameters (JSON):
-          </label>
-          <textarea id="pgParams" class="pg-textarea" spellcheck="false">{}</textarea>
-        </div>
-
-        <div class="pg-col">
-          <div class="field-label">
-            Live Gate Verdict, Remediation &amp; Measured Metrics:
+            <div class="toolbar toolbar-between snippet-bar">
+              <span class="field-label">Python call (<code>invaria.check</code>)</span>
+              <button id="btnCopySnippet" class="btn btn-small" type="button">Copy Python</button>
+            </div>
+            <pre class="code-pre"><code id="pgSnippetCode">import invaria</code></pre>
           </div>
-          <div id="pgResult" class="pg-result-box">
-            <div class="empty-hint">Loading precomputed gate telemetry...</div>
-          </div>
-
-          <div class="snippet-header">
-            <span class="field-label">Copyable Python Call (<code>invaria.check</code>):</span>
-            <button id="btnCopySnippet" class="btn-small" type="button">Copy Python Snippet</button>
-          </div>
-          <pre class="code-pre"><code id="pgSnippetCode">import invaria</code></pre>
         </div>
       </div>
     </section>
 
-    <section class="section-block" aria-labelledby="suiteHeading">
-      <div class="section-head">
-        <h2 id="suiteHeading" class="section-title">
-          Multi-Domain Suite &amp; Declarative <code>invaria.toml</code> Runner
-        </h2>
-        <p class="section-sub">
-          Execute the 15-gate passing baseline, audit 5 silent domain bugs where aggregate RMSE
-          passes, or edit and run a custom <code>invaria.toml</code> manifest with live SHA-256
-          audit ledger chaining and SARIF 2.1.0 export.
-        </p>
-      </div>
+    <section aria-labelledby="secOutcomes">
+      <h2 id="secOutcomes">2. Why four outcomes instead of pass or fail</h2>
+      <p>
+        A binary test runner marks a 20-item evaluation green even when the sample is too small to
+        detect a real regression, and hides cases where a fast surrogate violated a conservation law
+        and had to fall back to an exact solver. Invaria separates verified runs from rescued or
+        underpowered ones.
+      </p>
 
-      <div class="controls-bar">
-        <button id="btnRunPassingSuite" class="btn-pass" type="button">
-          Run Passing Baseline (All 15 Gates)
-        </button>
-        <button id="btnRunFailuresSuite" class="btn-audit" type="button">
-          Run Silent-Bug Audit (Catch 5 Hidden Failures)
-        </button>
-        <button id="btnDownloadSarif" type="button">Download SARIF 2.1.0</button>
-        <button id="btnCopyMarkdown" type="button">Copy Markdown Report</button>
-        <span id="suiteToast" class="toast-msg" role="status" aria-live="polite"></span>
-      </div>
+      <div class="outcome-grid">
+        <article class="outcome-card">
+          <div class="outcome-head">
+            <span class="tag tag-PASS">PASS</span>
+            <span class="mono-muted">exit 0</span>
+          </div>
+          <p>
+            The measured invariant holds within the configured numerical, physical, stereochemical,
+            or statistical tolerance.
+          </p>
+        </article>
 
-      <div class="status-strip">
-        <div class="stat-card">
-          <div class="stat-label">Latest Suite Verdict</div>
-          <div id="statVerdict" class="stat-value">-</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Latest Run ID</div>
-          <div id="statRunId" class="stat-value">-</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Suite Telemetry</div>
-          <div id="statGatesAndTime" class="stat-value">15 gates</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">SHA-256 Hash-Chain Ledger</div>
-          <div id="statChain" class="stat-value stat-verified">VERIFIED</div>
-        </div>
-      </div>
+        <article class="outcome-card">
+          <div class="outcome-head">
+            <span class="tag tag-HOLD">HOLD</span>
+            <span class="mono-muted">exit 2</span>
+          </div>
+          <p>
+            A borderline practical effect size appeared, or a runtime fallback to an exact solver
+            intercepted a surrogate conservation breach.
+          </p>
+        </article>
 
-      <div class="toml-panel">
-        <div class="toml-header">
-          <div>
-            <h3 class="subsection-title">Editable <code>invaria.toml</code> Manifest</h3>
+        <article class="outcome-card">
+          <div class="outcome-head">
+            <span class="tag tag-INSUFFICIENT_POWER">INSUFFICIENT_POWER</span>
+            <span class="mono-muted">exit 2</span>
+          </div>
+          <p>
+            The paired sample count or observation window lacks statistical power to rule out the
+            target regression size.
+          </p>
+        </article>
+
+        <article class="outcome-card">
+          <div class="outcome-head">
+            <span class="tag tag-FAIL">FAIL</span>
+            <span class="mono-muted">exit 2</span>
+          </div>
+          <p>
+            The invariant broke, with measured drift, the violated threshold, and a concrete fix
+            note.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="secSuite">
+      <h2 id="secSuite">3. Run a multi-check TOML suite and inspect the hash-chained log</h2>
+      <p>
+        Checks for a pipeline can be grouped into an <code>invaria.toml</code> manifest. Each suite
+        run appends a SHA-256 hash linked to the previous entry in SQLite so out-of-band edits to
+        stored results fail verification, and exports SARIF 2.1.0 or Markdown summaries.
+      </p>
+
+      <div class="panel">
+        <div class="toolbar">
+          <button id="btnRunPassingSuite" class="btn primary" type="button">
+            Run 15-check valid baseline
+          </button>
+          <button id="btnRunFailuresSuite" class="btn" type="button">
+            Run 5 hidden-bug examples
+          </button>
+          <button id="btnDownloadSarif" class="btn" type="button">Download SARIF 2.1.0</button>
+          <button id="btnCopyMarkdown" class="btn" type="button">Copy Markdown</button>
+          <span id="suiteToast" class="mono-muted" role="status" aria-live="polite"></span>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-item">
+            <div class="stat-label">Suite outcome</div>
+            <div id="statVerdict" class="stat-value">-</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Run ID</div>
+            <div id="statRunId" class="stat-value">-</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">Checks &amp; duration</div>
+            <div id="statGatesAndTime" class="stat-value">15 checks</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-label">SHA-256 log chain</div>
+            <div id="statChain" class="stat-value stat-ok">verified</div>
+          </div>
+        </div>
+
+        <details class="toml-box">
+          <summary>Edit and run custom <code>invaria.toml</code> manifest in Python</summary>
+          <div class="toml-body">
             <p class="toml-hint">
-              Parsed in-browser via Python 3.12 <code>tomllib.loads</code> + Pydantic
-              <code>SuiteManifest</code> + <code>run_manifest</code>.
+              Parsed in browser via Python 3.12 <code>tomllib.loads</code>,
+              <code>SuiteManifest</code>, and <code>run_manifest</code>.
             </p>
+            <div class="toolbar">
+              <button id="btnLoadFullToml" class="btn btn-small" type="button">
+                Load 15-check TOML
+              </button>
+              <button id="btnLoadMinToml" class="btn btn-small" type="button">
+                Load 5-check TOML
+              </button>
+              <button id="btnRunToml" class="btn primary btn-small" type="button">
+                Run TOML manifest in Python
+              </button>
+            </div>
+            <textarea id="tomlEditor" class="code-input toml-input" spellcheck="false"></textarea>
+            <div id="tomlErrorBox" class="finding-note" hidden></div>
           </div>
-          <div class="toml-actions">
-            <button id="btnLoadFullToml" class="btn-small" type="button">
-              Load 15-Gate Starter TOML
-            </button>
-            <button id="btnLoadMinToml" class="btn-small" type="button">
-              Load Minimal 5-Gate TOML
-            </button>
-            <button id="btnRunToml" class="btn-accent" type="button">
-              Run Custom TOML Manifest in Browser
-            </button>
-          </div>
+        </details>
+
+        <div id="domainFilters" class="toolbar" role="tablist" aria-label="Domain filter">
+          <button type="button" class="btn filter-btn active" data-domain="all">
+            All domains
+          </button>
+          <button type="button" class="btn filter-btn" data-domain="precision">Precision</button>
+          <button type="button" class="btn filter-btn" data-domain="physics_sim">
+            Physics &amp; Simulation
+          </button>
+          <button type="button" class="btn filter-btn" data-domain="bio_imaging">
+            Biomolecular Geometry
+          </button>
+          <button type="button" class="btn filter-btn" data-domain="stats_eval">
+            Statistical Power
+          </button>
+          <button type="button" class="btn filter-btn" data-domain="agent_data_safety">
+            Sandbox &amp; SQL Parity
+          </button>
         </div>
-        <textarea id="tomlEditor" class="toml-textarea" spellcheck="false"></textarea>
-        <div id="tomlErrorBox" class="finding" hidden></div>
-      </div>
 
-      <h3 class="subsection-title telemetry-heading">Gate Execution Telemetry</h3>
-      <div id="domainFilters" class="filter-pills" role="tablist" aria-label="Domain Filters">
-        <button type="button" class="filter-pill active" data-domain="all">All Domains</button>
-        <button type="button" class="filter-pill" data-domain="precision">Precision</button>
-        <button type="button" class="filter-pill" data-domain="physics_sim">Physics &amp; Sim</button>
-        <button type="button" class="filter-pill" data-domain="bio_imaging">Biomolecular</button>
-        <button type="button" class="filter-pill" data-domain="stats_eval">Statistical Power</button>
-        <button type="button" class="filter-pill" data-domain="agent_data_safety">
-          Agent &amp; Data Safety
-        </button>
-      </div>
+        <div id="gateGrid" class="check-grid"></div>
 
-      <div id="gateGrid" class="gate-grid"></div>
-
-      <h3 class="subsection-title">SHA-256 Hash-Chain Audit Ledger (In-Browser SQLite)</h3>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Run ID</th>
-              <th>Suite</th>
-              <th>Verdict</th>
-              <th>Gates</th>
-              <th>Duration</th>
-              <th>Prev Hash &rarr; Entry Hash (SHA-256)</th>
-            </tr>
-          </thead>
-          <tbody id="ledgerBody"></tbody>
-        </table>
+        <h3>SQLite SHA-256 hash-chained run log</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Run ID</th>
+                <th>Suite</th>
+                <th>Outcome</th>
+                <th>Checks</th>
+                <th>Duration</th>
+                <th>SHA-256 chain (prev &rarr; entry)</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <section class="section-block" aria-labelledby="quickstartHeading">
-      <div class="section-head">
-        <h2 id="quickstartHeading" class="section-title">
-          One-Line Install &amp; Integration Quickstart
-        </h2>
-        <p class="section-sub">
-          Run the exact same typed gates locally in Python, from the terminal, as an MCP server,
-          or as a GitHub Action uploading SARIF 2.1.0 to Code Scanning.
-        </p>
-      </div>
+    <section aria-labelledby="secUsage">
+      <h2 id="secUsage">4. Use from Python, CLI, or CI</h2>
+      <p>
+        Install the pure-Python wheel from GitHub Releases to run the same checks in local scripts,
+        terminal workflows, or pull-request pipelines.
+      </p>
 
       <div class="quickstart-grid">
-        <article class="qs-card">
-          <div class="qs-head">
-            <h3>1. Install v1.0.0 Release Wheel</h3>
+        <article class="code-card">
+          <div class="code-card-head">
+            <h3>Install Python wheel (v1.0.1)</h3>
             <button
               type="button"
-              class="btn-small qs-copy-btn"
+              class="btn btn-small qs-copy-btn"
               data-copy-target="qsInstallCode"
             >Copy</button>
           </div>
-          <pre class="code-pre"><code id="qsInstallCode">pip install https://github.com/zuhalsicim/invaria/releases/download/v1.0.0/invaria-1.0.0-py3-none-any.whl</code></pre>
+          <pre class="code-pre"><code id="qsInstallCode">pip install https://github.com/zuhalsicim/invaria/releases/download/v1.0.1/invaria-1.0.1-py3-none-any.whl</code></pre>
         </article>
 
-        <article class="qs-card">
-          <div class="qs-head">
-            <h3>2. Three-Line Python Quickstart</h3>
+        <article class="code-card">
+          <div class="code-card-head">
+            <h3>Check an invariant in Python</h3>
             <button
               type="button"
-              class="btn-small qs-copy-btn"
+              class="btn btn-small qs-copy-btn"
               data-copy-target="qsPythonCode"
             >Copy</button>
           </div>
@@ -296,32 +334,31 @@ report = invaria.check("precision.float32_stagnation", base_offset=288.15)
 print(report.verdict.value, report.summary)</code></pre>
         </article>
 
-        <article class="qs-card">
-          <div class="qs-head">
-            <h3>3. Zero-Friction CLI &amp; Mission Control</h3>
+        <article class="code-card">
+          <div class="code-card-head">
+            <h3>Generate and explain from the terminal</h3>
             <button
               type="button"
-              class="btn-small qs-copy-btn"
+              class="btn btn-small qs-copy-btn"
               data-copy-target="qsCliCode"
             >Copy</button>
           </div>
           <pre class="code-pre"><code id="qsCliCode">invaria init --preset minimal --output invaria.toml
 invaria explain float32_stagnation
-invaria run invaria.toml --format sarif --output invaria.sarif
-invaria serve --host 127.0.0.1 --port 8000</code></pre>
+invaria run invaria.toml --format sarif --output invaria.sarif</code></pre>
         </article>
 
-        <article class="qs-card">
-          <div class="qs-head">
-            <h3>4. GitHub Action (SARIF 2.1.0 Gate)</h3>
+        <article class="code-card">
+          <div class="code-card-head">
+            <h3>Run in GitHub Actions (SARIF 2.1.0)</h3>
             <button
               type="button"
-              class="btn-small qs-copy-btn"
+              class="btn btn-small qs-copy-btn"
               data-copy-target="qsActionCode"
             >Copy</button>
           </div>
-          <pre class="code-pre"><code id="qsActionCode">- name: Run Invaria Verification Suite
-  uses: zuhalsicim/invaria@v1.0.0
+          <pre class="code-pre"><code id="qsActionCode">- name: Run Invaria checks
+  uses: zuhalsicim/invaria@v1.0.1
   with:
     manifest: examples/invaria.toml
     format: sarif
@@ -329,24 +366,24 @@ invaria serve --host 127.0.0.1 --port 8000</code></pre>
         </article>
       </div>
     </section>
-  </main>
 
-  <footer class="footer">
-    <div class="footer-inner">
-      <span>Invaria v1.0.0 &bull; MIT License &bull; Built by Zuhal Karadavut</span>
+    <footer>
+      <span>Invaria v1.0.1 &middot; MIT License &middot; Zuhal Karadavut</span>
       <span>
-        <a href="https://zuhalsicimkaradavut.com" target="_blank" rel="noopener noreferrer">
-          zuhalsicimkaradavut.com
-        </a>
-        &bull;
+        <a
+          href="https://zuhalsicimkaradavut.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >zuhalsicimkaradavut.com</a>
+        &middot;
         <a
           href="https://github.com/zuhalsicim/invaria"
           target="_blank"
           rel="noopener noreferrer"
         >github.com/zuhalsicim/invaria</a>
       </span>
-    </div>
-  </footer>
+    </footer>
+  </main>
 
   <script src="./app.js" defer></script>
 </body>

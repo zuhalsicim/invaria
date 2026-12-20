@@ -1,4 +1,4 @@
-"""Production FastAPI verification control plane and Mission Control dashboard."""
+"""FastAPI verification server and local web interface for Invaria."""
 
 from invaria.api.app import create_app
 

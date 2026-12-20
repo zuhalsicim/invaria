@@ -16,7 +16,7 @@ from invaria.core.runner import run_manifest
 from invaria.demo import build_demo_manifest
 from invaria.storage.ledger import SqliteAuditLedger
 
-_BROWSER_LEDGER = SqliteAuditLedger(Path("/tmp/invaria_playground_ledger.sqlite3"))
+_BROWSER_LEDGER = SqliteAuditLedger(Path("/tmp/invaria_browser_ledger.sqlite3"))
 
 
 def wasm_seed_initial_suites(passing_json: str, failures_json: str) -> str:
@@ -36,7 +36,7 @@ def wasm_seed_initial_suites(passing_json: str, failures_json: str) -> str:
 def wasm_run_single_gate(gate_name: str, raw_params_json: str) -> str:
     params = json.loads(raw_params_json)
     if not isinstance(params, dict):
-        raise ValueError("Gate parameters must decode to a JSON object.")
+        raise ValueError("Check parameters must decode to a JSON object.")
     report = invaria.check(gate_name, **params)
     snippet = render_python_snippet(gate_name, params)
     return json.dumps(
@@ -101,11 +101,42 @@ const state = {
   currentReport: null,
   currentSarif: null,
   currentMarkdown: "",
-  currentSourceTag: "Precomputed instant snapshot",
+  currentSourceTag: "precomputed snapshot",
   pyodide: null,
   pyodideStatus: "loading",
   pyodideBootPromise: null,
 };
+
+function getEffectiveTheme() {
+  const explicit = document.documentElement.getAttribute("data-theme");
+  if (explicit === "dark" || explicit === "light") {
+    return explicit;
+  }
+  if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    return "dark";
+  }
+  return "light";
+}
+
+function syncThemeToggleButton() {
+  const btn = document.getElementById("themeToggle");
+  if (btn === null) {
+    return;
+  }
+  const current = getEffectiveTheme();
+  btn.textContent = current === "dark" ? "Light theme" : "Dark theme";
+}
+
+function toggleThemeChoice() {
+  const next = getEffectiveTheme() === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  try {
+    localStorage.setItem("theme", next);
+  } catch (_err) {
+    // Storage blocked in sandboxed iframe; keep attribute on documentElement.
+  }
+  syncThemeToggleButton();
+}
 
 function escapeHtml(raw) {
   const str = String(raw === null || raw === undefined ? "" : raw);
@@ -201,19 +232,16 @@ async function copyTextWithFeedback(text, buttonEl, defaultLabel) {
   }
 }
 
-function updateRuntimeBadge(status, labelText, bannerMessage) {
+function updateRuntimeStatus(status, labelText, bannerMessage) {
   state.pyodideStatus = status;
-  const badge = document.getElementById("runtimeBadge");
   const textEl = document.getElementById("runtimeText");
   const banner = document.getElementById("runtimeBanner");
 
-  badge.classList.remove("runtime-loading", "runtime-ready", "runtime-offline");
+  textEl.classList.remove("is-ready", "is-offline");
   if (status === "ready") {
-    badge.classList.add("runtime-ready");
+    textEl.classList.add("is-ready");
   } else if (status === "offline") {
-    badge.classList.add("runtime-offline");
-  } else {
-    badge.classList.add("runtime-loading");
+    textEl.classList.add("is-offline");
   }
   textEl.textContent = labelText;
 
@@ -230,12 +258,13 @@ function renderFindingsHtml(findings) {
   return (findings || [])
     .map((f) => {
       const sevRaw = String(f.severity || "error").toLowerCase();
-      const sevLabel = escapeHtml(sevRaw.toUpperCase());
-      const cls = sevRaw === "warning" ? "finding finding-warn" : "finding";
+      const cls = sevRaw === "warning" ? "finding-note finding-warn" : "finding-note";
       const code = escapeHtml(f.code);
       const msg = escapeHtml(f.message);
-      const rem = f.remediation ? ` <em>Fix: ${escapeHtml(f.remediation)}</em>` : "";
-      return `<div class="${cls}"><strong>[${sevLabel}] ${code}:</strong> ${msg}${rem}</div>`;
+      const rem = f.remediation
+        ? `<span class="finding-fix"><strong>Fix note:</strong> ${escapeHtml(f.remediation)}</span>`
+        : "";
+      return `<div class="${cls}"><strong>${code}:</strong> ${msg}${rem}</div>`;
     })
     .join("");
 }
@@ -247,9 +276,9 @@ function renderSingleGateResult(report, engineLabel) {
   const metricEntries = Object.entries(report.metrics || {});
   const metricsTable =
     metricEntries.length > 0
-      ? `<div class="table-wrap" style="margin-top:0.7rem;">
-           <table>
-             <thead><tr><th>Metric</th><th>Measured Value</th></tr></thead>
+      ? `<div class="table-wrap">
+           <table class="data-table">
+             <thead><tr><th>Measured quantity</th><th>Value</th></tr></thead>
              <tbody>${metricEntries
                .map(
                  ([k, v]) =>
@@ -262,14 +291,14 @@ function renderSingleGateResult(report, engineLabel) {
       : "";
   const findingsHtml = renderFindingsHtml(report.findings);
   box.innerHTML = `
-    <div class="gate-head">
-      <span class="gate-name">${escapeHtml(report.gate_name)}</span>
-      <span class="pill pill-${verdictSafe}">${verdictSafe}</span>
+    <div class="check-head">
+      <span class="check-name">${escapeHtml(report.gate_name)}</span>
+      <span class="tag tag-${verdictSafe}">${verdictSafe}</span>
     </div>
-    <div class="gate-meta">
-      Domain: <code>${escapeHtml(report.domain)}</code> &bull; ${durMs} ms &bull; ${escapeHtml(engineLabel)}
+    <div class="check-meta">
+      domain: <code>${escapeHtml(report.domain)}</code> &middot; ${durMs} ms &middot; ${escapeHtml(engineLabel)}
     </div>
-    <div class="gate-summary">${escapeHtml(report.summary)}</div>
+    <div class="check-summary">${escapeHtml(report.summary)}</div>
     ${findingsHtml}
     ${metricsTable}
   `;
@@ -279,7 +308,7 @@ function renderGateGrid() {
   const grid = document.getElementById("gateGrid");
   grid.innerHTML = "";
   if (state.currentReport === null) {
-    grid.innerHTML = `<div class="empty-hint">Select a suite run above to inspect gate telemetry.</div>`;
+    grid.innerHTML = `<div class="empty-hint">Run a suite above to inspect check outputs.</div>`;
     return;
   }
   const visible = (state.currentReport.gates || []).filter((g) =>
@@ -287,25 +316,25 @@ function renderGateGrid() {
   );
   if (visible.length === 0) {
     grid.innerHTML =
-      `<div class="empty-hint">No gates in the current suite match domain filter ` +
+      `<div class="empty-hint">No checks in the current run match domain ` +
       `<code>${escapeHtml(state.activeDomainFilter)}</code>.</div>`;
     return;
   }
   for (const g of visible) {
     const card = document.createElement("article");
-    card.className = "gate-card";
+    card.className = "check-card";
     const verdictSafe = escapeHtml(g.verdict);
     const durMs = Number(g.duration_ms || 0).toFixed(2);
     const findingsHtml = renderFindingsHtml(g.findings);
     card.innerHTML = `
-      <div class="gate-head">
-        <span class="gate-name">${escapeHtml(g.gate_name)}</span>
-        <span class="pill pill-${verdictSafe}">${verdictSafe}</span>
+      <div class="check-head">
+        <span class="check-name">${escapeHtml(g.gate_name)}</span>
+        <span class="tag tag-${verdictSafe}">${verdictSafe}</span>
       </div>
-      <div class="gate-meta">
-        Domain: <code>${escapeHtml(g.domain)}</code> &bull; ${durMs} ms
+      <div class="check-meta">
+        domain: <code>${escapeHtml(g.domain)}</code> &middot; ${durMs} ms
       </div>
-      <div class="gate-summary">${escapeHtml(g.summary)}</div>
+      <div class="check-summary">${escapeHtml(g.summary)}</div>
       ${findingsHtml}
     `;
     grid.appendChild(card);
@@ -315,8 +344,8 @@ function renderGateGrid() {
 function renderLedger(ledgerPayload) {
   const chainValid = Boolean(ledgerPayload && ledgerPayload.chain_valid);
   const statChain = document.getElementById("statChain");
-  statChain.textContent = chainValid ? "VERIFIED" : "TAMPERED";
-  statChain.style.color = chainValid ? "var(--pass)" : "var(--fail)";
+  statChain.textContent = chainValid ? "verified" : "tampered";
+  statChain.className = chainValid ? "stat-value stat-ok" : "stat-value stat-bad";
 
   const tbody = document.getElementById("ledgerBody");
   tbody.innerHTML = "";
@@ -330,7 +359,7 @@ function renderLedger(ledgerPayload) {
     tr.innerHTML = `
       <td><code>${escapeHtml(row.run_id)}</code></td>
       <td>${escapeHtml(row.suite_name)}</td>
-      <td><span class="pill pill-${verdictSafe}">${verdictSafe}</span></td>
+      <td><span class="tag tag-${verdictSafe}">${verdictSafe}</span></td>
       <td>${escapeHtml(row.gate_count)}</td>
       <td><code>${escapeHtml(durText)}</code></td>
       <td><code>${prevShort}&hellip; &rarr; ${entryShort}&hellip;</code></td>
@@ -348,12 +377,12 @@ function applySuiteBundle(bundle, sourceLabel) {
   const rep = bundle.report;
   const verdictSafe = escapeHtml(rep.verdict);
   document.getElementById("statVerdict").innerHTML =
-    `<span class="pill pill-${verdictSafe}">${verdictSafe}</span>`;
+    `<span class="tag tag-${verdictSafe}">${verdictSafe}</span>`;
   document.getElementById("statRunId").textContent = rep.run_id;
   const gateCount = (rep.gates || []).length;
   const durMs = Number(rep.total_duration_ms || 0).toFixed(2);
   document.getElementById("statGatesAndTime").textContent =
-    `${gateCount} gates (${durMs} ms, ${sourceLabel})`;
+    `${gateCount} checks (${durMs} ms, ${sourceLabel})`;
 
   renderGateGrid();
   if (bundle.ledger) {
@@ -414,7 +443,7 @@ function selectGatePreset(gateName, presetKind) {
 
   const preReport = isBuggy ? info.precomputed_failing_report : info.precomputed_passing_report;
   if (preReport) {
-    renderSingleGateResult(preReport, "Precomputed preset snapshot");
+    renderSingleGateResult(preReport, "precomputed preset");
   }
 }
 
@@ -432,7 +461,7 @@ function syncSnippetFromEditor() {
       );
     }
   } catch (_err) {
-    // Keep last valid snippet while user is mid-edit.
+    // Keep last valid snippet while user edits JSON.
   }
 }
 
@@ -468,7 +497,7 @@ async function bootPyodideKernel(wheelManifest) {
       pyodide.loadPackage(["numpy", "pydantic", "pyyaml", "sqlite3", "micropip"]),
     ]);
 
-    const wheelFilename = wheelManifest.wheel.split("/").pop() || "invaria-1.0.0-py3-none-any.whl";
+    const wheelFilename = wheelManifest.wheel.split("/").pop() || "invaria-1.0.1-py3-none-any.whl";
     const emfsWheelPath = `/tmp/${wheelFilename}`;
     pyodide.FS.writeFile(emfsWheelPath, new Uint8Array(wheelBuf));
 
@@ -493,15 +522,15 @@ async function bootPyodideKernel(wheelManifest) {
     }
 
     state.pyodide = pyodide;
-    updateRuntimeBadge("ready", "Runtime: Live CPython + NumPy (WASM Ready)", "");
+    updateRuntimeStatus("ready", "Python in browser: CPython 3.12 + NumPy ready", "");
     return pyodide;
   } catch (err) {
     const reason = err && err.message ? err.message : String(err);
-    updateRuntimeBadge(
+    updateRuntimeStatus(
       "offline",
-      "Runtime: Precomputed Offline Mode (CDN Blocked)",
-      `Pyodide WebAssembly CDN could not be loaded (${reason}). Precomputed 15-gate baseline, ` +
-        `5-bug audit, gate presets, SHA-256 ledger, and SARIF 2.1.0 download remain active.`
+      "Python in browser: offline (precomputed results active)",
+      `Pyodide WebAssembly runtime could not be loaded (${reason}). Precomputed 15-check baseline, ` +
+        `5-bug examples, check presets, SHA-256 log, and SARIF 2.1.0 download remain active.`
     );
     return null;
   }
@@ -529,7 +558,7 @@ async function handleRunSingleGate() {
   } catch (err) {
     const msg = escapeHtml(err && err.message ? err.message : String(err));
     document.getElementById("pgResult").innerHTML =
-      `<div class="finding"><strong>[JSON ERROR]</strong> Invalid parameter JSON: ${msg}</div>`;
+      `<div class="finding-note"><strong>JSON parse error:</strong> ${msg}</div>`;
     return;
   }
   if (
@@ -538,13 +567,13 @@ async function handleRunSingleGate() {
     Array.isArray(parsedCheck)
   ) {
     document.getElementById("pgResult").innerHTML =
-      `<div class="finding"><strong>[JSON ERROR]</strong> Gate parameters must be a JSON object.</div>`;
+      `<div class="finding-note"><strong>JSON error:</strong> Parameters must be a JSON object.</div>`;
     return;
   }
 
   if (state.pyodideStatus === "loading") {
     document.getElementById("pgResult").innerHTML =
-      `<div class="empty-hint">Finishing CPython 3.12 + NumPy WASM boot, then executing gate...</div>`;
+      `<div class="empty-hint">Finishing CPython 3.12 + NumPy boot, then running check...</div>`;
   }
 
   const pyodide = await ensurePyodideReady();
@@ -553,18 +582,18 @@ async function handleRunSingleGate() {
     if (info !== undefined) {
       const normalizedInput = rawParams.trim();
       if (normalizedInput === info.passing_json.trim() && info.precomputed_passing_report) {
-        renderSingleGateResult(info.precomputed_passing_report, "Precomputed offline preset");
+        renderSingleGateResult(info.precomputed_passing_report, "precomputed offline preset");
         return;
       }
       if (normalizedInput === info.failing_json.trim() && info.precomputed_failing_report) {
-        renderSingleGateResult(info.precomputed_failing_report, "Precomputed offline preset");
+        renderSingleGateResult(info.precomputed_failing_report, "precomputed offline preset");
         return;
       }
     }
     document.getElementById("pgResult").innerHTML =
-      `<div class="finding finding-warn"><strong>[OFFLINE MODE]</strong> ` +
-      `Custom edited JSON parameters require the Pyodide WebAssembly runtime from jsDelivr. ` +
-      `Use Load Passing Preset or Load Buggy Preset while offline.</div>`;
+      `<div class="finding-note finding-warn"><strong>Offline mode:</strong> ` +
+      `Edited JSON parameters require the Pyodide WebAssembly runtime from jsDelivr. ` +
+      `Use Valid input or Silent-bug input while offline.</div>`;
     return;
   }
 
@@ -580,11 +609,11 @@ async function handleRunSingleGate() {
     }
     const payload = JSON.parse(resultStr);
     document.getElementById("pgSnippetCode").textContent = payload.python_snippet;
-    renderSingleGateResult(payload.report, "Live CPython 3.12 + NumPy WASM");
+    renderSingleGateResult(payload.report, "CPython 3.12 + NumPy (WASM)");
   } catch (err) {
     const errText = escapeHtml(err && err.message ? err.message : String(err));
     document.getElementById("pgResult").innerHTML =
-      `<div class="finding"><strong>[GATE EXECUTION ERROR]</strong> ${errText}</div>`;
+      `<div class="finding-note"><strong>Execution error:</strong> ${errText}</div>`;
   } finally {
     btn.disabled = false;
   }
@@ -595,7 +624,7 @@ async function handleRunDemoSuite(mode) {
   errBox.hidden = true;
 
   if (state.pyodideStatus === "ready" && state.pyodide !== null) {
-    setSuiteToast(`Executing ${mode} suite in CPython 3.12 WASM...`);
+    setSuiteToast(`Running ${mode} suite in CPython 3.12...`);
     try {
       const demoFn = state.pyodide.globals.get("wasm_run_demo_suite");
       let bundleStr = "";
@@ -605,12 +634,12 @@ async function handleRunDemoSuite(mode) {
         demoFn.destroy();
       }
       const bundle = JSON.parse(bundleStr);
-      applySuiteBundle(bundle, "Live CPython WASM");
-      setSuiteToast(`Completed ${bundle.report.run_id} (${bundle.report.verdict}) in WASM.`);
+      applySuiteBundle(bundle, "CPython 3.12 WASM");
+      setSuiteToast(`Completed ${bundle.report.run_id} (${bundle.report.verdict}).`);
       return;
     } catch (err) {
       const msg = err && err.message ? err.message : String(err);
-      setSuiteToast(`WASM error: ${msg}`);
+      setSuiteToast(`Python error: ${msg}`);
       return;
     }
   }
@@ -628,7 +657,7 @@ async function handleRunDemoSuite(mode) {
         markdown: pre.markdown,
         ledger: state.catalog.initial_ledger,
       },
-      state.pyodideStatus === "loading" ? "0 ms precomputed (WASM booting)" : "Offline snapshot"
+      state.pyodideStatus === "loading" ? "precomputed (WASM loading)" : "offline snapshot"
     );
     setSuiteToast(`Loaded ${pre.report.suite_name} (${pre.report.verdict}).`);
   }
@@ -639,18 +668,18 @@ async function handleRunCustomToml() {
   errBox.hidden = true;
   const tomlText = document.getElementById("tomlEditor").value || "";
   if (tomlText.trim() === "") {
-    errBox.innerHTML = "<strong>[TOML ERROR]</strong> Manifest editor is empty.";
+    errBox.innerHTML = "<strong>TOML error:</strong> Manifest editor is empty.";
     errBox.hidden = false;
     return;
   }
 
   if (state.pyodideStatus === "loading") {
-    setSuiteToast("Waiting for CPython 3.12 WASM kernel to finish booting...");
+    setSuiteToast("Waiting for CPython 3.12 to finish loading...");
   }
   const pyodide = await ensurePyodideReady();
   if (pyodide === null) {
     errBox.innerHTML =
-      "<strong>[OFFLINE MODE]</strong> Parsing arbitrary custom TOML manifests requires " +
+      "<strong>Offline mode:</strong> Running edited TOML manifests requires " +
       "CPython 3.12 tomllib in WebAssembly (jsDelivr CDN unreachable).";
     errBox.hidden = false;
     return;
@@ -658,7 +687,7 @@ async function handleRunCustomToml() {
 
   const btn = document.getElementById("btnRunToml");
   btn.disabled = true;
-  setSuiteToast("Executing custom invaria.toml manifest in CPython WASM...");
+  setSuiteToast("Running invaria.toml manifest in CPython 3.12...");
   try {
     const tomlFn = pyodide.globals.get("wasm_run_toml_manifest");
     let bundleStr = "";
@@ -668,14 +697,14 @@ async function handleRunCustomToml() {
       tomlFn.destroy();
     }
     const bundle = JSON.parse(bundleStr);
-    applySuiteBundle(bundle, "Live CPython WASM (TOML)");
-    setSuiteToast(`Completed ${bundle.report.run_id} (${bundle.report.verdict}) from custom TOML.`);
+    applySuiteBundle(bundle, "CPython 3.12 WASM (TOML)");
+    setSuiteToast(`Completed ${bundle.report.run_id} (${bundle.report.verdict}) from TOML.`);
   } catch (err) {
     const rawMsg = err && err.message ? err.message : String(err);
     const tailLine = rawMsg.trim().split("\n").slice(-2).join(" ");
-    errBox.innerHTML = `<strong>[TOML MANIFEST ERROR]</strong> ${escapeHtml(tailLine)}`;
+    errBox.innerHTML = `<strong>TOML manifest error:</strong> ${escapeHtml(tailLine)}`;
     errBox.hidden = false;
-    setSuiteToast("Custom TOML manifest failed validation.");
+    setSuiteToast("TOML manifest failed validation.");
   } finally {
     btn.disabled = false;
   }
@@ -696,10 +725,22 @@ function handleDownloadSarif() {
   anchor.click();
   document.body.removeChild(anchor);
   URL.revokeObjectURL(url);
-  setSuiteToast("Downloaded SARIF 2.1.0 artifact.");
+  setSuiteToast("Downloaded SARIF 2.1.0 report.");
 }
 
 function bindEvents() {
+  const themeBtn = document.getElementById("themeToggle");
+  if (themeBtn !== null) {
+    themeBtn.addEventListener("click", toggleThemeChoice);
+  }
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", syncThemeToggleButton);
+    }
+  }
+  syncThemeToggleButton();
+
   document.getElementById("pgGateSelect").addEventListener("change", (ev) => {
     selectGatePreset(ev.target.value, "passing");
   });
@@ -718,7 +759,7 @@ function bindEvents() {
 
   document.getElementById("btnCopySnippet").addEventListener("click", (ev) => {
     const code = document.getElementById("pgSnippetCode").textContent || "";
-    copyTextWithFeedback(code, ev.currentTarget, "Copy Python Snippet");
+    copyTextWithFeedback(code, ev.currentTarget, "Copy Python");
   });
 
   document.getElementById("btnRunPassingSuite").addEventListener("click", () => {
@@ -732,7 +773,7 @@ function bindEvents() {
   });
   document.getElementById("btnCopyMarkdown").addEventListener("click", (ev) => {
     if (state.currentMarkdown) {
-      copyTextWithFeedback(state.currentMarkdown, ev.currentTarget, "Copy Markdown Report");
+      copyTextWithFeedback(state.currentMarkdown, ev.currentTarget, "Copy Markdown");
     }
   });
 
@@ -753,12 +794,12 @@ function bindEvents() {
   });
 
   document.getElementById("domainFilters").addEventListener("click", (ev) => {
-    const btn = ev.target.closest(".filter-pill");
+    const btn = ev.target.closest(".filter-btn");
     if (btn === null) {
       return;
     }
     state.activeDomainFilter = btn.getAttribute("data-domain") || "all";
-    for (const el of document.querySelectorAll(".filter-pill")) {
+    for (const el of document.querySelectorAll(".filter-btn")) {
       el.classList.toggle("active", el === btn);
     }
     renderGateGrid();
@@ -775,7 +816,7 @@ function bindEvents() {
   }
 }
 
-async function initPlaygroundApp() {
+async function initInvariaNote() {
   bindEvents();
   try {
     const [catalogRes, wheelRes] = await Promise.all([
@@ -788,7 +829,7 @@ async function initPlaygroundApp() {
     const catalog = await catalogRes.json();
     const wheelManifest = wheelRes.ok
       ? await wheelRes.json()
-      : { wheel: "wheels/invaria-1.0.0-py3-none-any.whl", version: "1.0.0" };
+      : { wheel: "wheels/invaria-1.0.1-py3-none-any.whl", version: "1.0.1" };
 
     state.catalog = catalog;
     state.gatesByName = {};
@@ -812,21 +853,21 @@ async function initPlaygroundApp() {
           markdown: initialSuite.markdown,
           ledger: catalog.initial_ledger,
         },
-        "0 ms instant snapshot"
+        "precomputed snapshot"
       );
     }
 
     state.pyodideBootPromise = bootPyodideKernel(wheelManifest);
   } catch (err) {
     const msg = err && err.message ? err.message : String(err);
-    updateRuntimeBadge(
+    updateRuntimeStatus(
       "offline",
-      "Runtime: Initialization Error",
-      `Unable to initialize playground catalog: ${msg}`
+      "Python in browser: catalog initialization error",
+      `Unable to load check catalog: ${msg}`
     );
   }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  initPlaygroundApp();
+  initInvariaNote();
 });

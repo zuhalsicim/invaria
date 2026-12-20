@@ -1,4 +1,4 @@
-"""FastAPI verification service with W3C traceparent, Prometheus metrics, and RLS ledger."""
+"""FastAPI verification server with W3C traceparent, Prometheus metrics, and RLS run log."""
 
 from __future__ import annotations
 
@@ -116,419 +116,708 @@ def _lookup_gate_or_404(gate_name: str) -> Any:
         ) from exc
 
 
-_MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
+_LOCAL_WEB_HTML = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Invaria Mission Control</title>
+  <title>Invaria: Fifteen Checks for Silent Failures | Local Verification Server</title>
+  <script>
+    try {
+      const savedTheme = localStorage.getItem("theme");
+      if (savedTheme === "light" || savedTheme === "dark") {
+        document.documentElement.dataset.theme = savedTheme;
+      }
+    } catch (_err) {
+      // Storage unavailable; system theme applies.
+    }
+  </script>
   <style>
     :root {
-      --bg: #0b101b;
-      --panel: #131b2e;
-      --panel-alt: #182238;
-      --border: #263453;
-      --text: #e6edf7;
-      --muted: #93a4c3;
-      --pass: #10b981;
-      --fail: #ef4444;
-      --hold: #f59e0b;
-      --power: #a78bfa;
-      --accent: #38bdf8;
+      color-scheme: light;
+      --bg: #faf8f5;
+      --card: #ffffff;
+      --subtle: #f3f1ec;
+      --ink: #18181b;
+      --muted: #52525b;
+      --border: #e4e4e7;
+      --teal: #0f766e;
+      --teal-hover: #0d665f;
+      --teal-tint: #f0fdfa;
+      --teal-border: #99f6e4;
+      --red: #c83e2b;
+      --red-tint: #fef2f2;
+      --red-border: #fecaca;
+      --amber: #b45309;
+      --amber-tint: #fffbeb;
+      --amber-border: #fde68a;
+      --blue: #1d4ed8;
+      --blue-tint: #eff6ff;
+      --blue-border: #bfdbfe;
+      --primary-bg: #0f766e;
+      --primary-hover: #0d665f;
+      --primary-fg: #ffffff;
+      --primary-border: #0f766e;
+      --serif: Georgia, "Source Serif 4", Cambria, serif;
+      --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
-    * { box-sizing: border-box; }
-    body {
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #0f1114;
+        --card: #15181e;
+        --subtle: #1c2028;
+        --ink: #e8e6e1;
+        --muted: #a1a6b0;
+        --border: #2a2e35;
+        --teal: #5eead4;
+        --teal-hover: #2dd4bf;
+        --teal-tint: #112624;
+        --teal-border: #1f544e;
+        --red: #ff8a75;
+        --red-tint: #281616;
+        --red-border: #5c2824;
+        --amber: #f0b35c;
+        --amber-tint: #261e12;
+        --amber-border: #57401a;
+        --blue: #93c5fd;
+        --blue-tint: #141e30;
+        --blue-border: #27406b;
+        --primary-bg: #115e59;
+        --primary-hover: #0f766e;
+        --primary-fg: #f0fdfa;
+        --primary-border: #2dd4bf;
+      }
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f1114;
+      --card: #15181e;
+      --subtle: #1c2028;
+      --ink: #e8e6e1;
+      --muted: #a1a6b0;
+      --border: #2a2e35;
+      --teal: #5eead4;
+      --teal-hover: #2dd4bf;
+      --teal-tint: #112624;
+      --teal-border: #1f544e;
+      --red: #ff8a75;
+      --red-tint: #281616;
+      --red-border: #5c2824;
+      --amber: #f0b35c;
+      --amber-tint: #261e12;
+      --amber-border: #57401a;
+      --blue: #93c5fd;
+      --blue-tint: #141e30;
+      --blue-border: #27406b;
+      --primary-bg: #115e59;
+      --primary-hover: #0f766e;
+      --primary-fg: #f0fdfa;
+      --primary-border: #2dd4bf;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
       margin: 0;
-      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      padding: 0;
+      max-width: 100%;
+      overflow-x: hidden;
       background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
+      color: var(--ink);
+      font-family: var(--serif);
+      line-height: 1.62;
     }
-    header {
-      border-bottom: 1px solid var(--border);
-      background: #0e1525;
-      padding: 1.15rem 1.5rem;
+    a { color: var(--teal); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre, textarea, input {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+    p code, li code, td code, .field-label code {
+      font-family: var(--mono);
+      font-size: 0.87em;
+      background: var(--subtle);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 36px 22px 76px;
+      min-width: 0;
+    }
+    .top-nav {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 1rem;
+      gap: 12px 16px;
+      margin-bottom: 24px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--sans);
+      font-size: 13.5px;
+      color: var(--muted);
+      min-width: 0;
     }
-    .brand { min-width: 0; }
-    .brand h1 { margin: 0; font-size: 1.35rem; letter-spacing: 0.02em; }
-    .brand p { margin: 0.2rem 0 0; color: var(--muted); font-size: 0.88rem; }
-    .tenant-bar {
+    .top-nav-crumbs, .top-nav-tools {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.6rem;
-      font-size: 0.85rem;
+      gap: 10px;
+      min-width: 0;
     }
-    .tenant-bar input {
-      background: var(--panel);
+    .top-nav-crumbs a { color: var(--muted); }
+    .top-nav-crumbs a:hover { color: var(--teal); }
+    .tenant-input {
+      background: var(--card);
       border: 1px solid var(--border);
-      color: var(--text);
-      padding: 0.45rem 0.7rem;
+      color: var(--ink);
+      padding: 4px 8px;
       border-radius: 6px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      width: 150px;
+      font-size: 12px;
+      width: 128px;
     }
-    main { max-width: 1260px; margin: 0 auto; padding: 1.5rem 1.5rem 3rem; }
-    .controls {
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      color: var(--teal);
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-family: var(--serif);
+      font-size: clamp(27px, 3.8vw, 38px);
+      line-height: 1.16;
+      margin: 0 0 14px;
+      letter-spacing: -0.02em;
+    }
+    .lede {
+      font-size: 18px;
+      color: var(--muted);
+      margin: 0 0 22px;
+      max-width: 74ch;
+    }
+    h2 {
+      font-family: var(--sans);
+      font-size: 19px;
+      font-weight: 700;
+      margin: 34px 0 10px;
+      letter-spacing: -0.01em;
+    }
+    h3 {
+      font-family: var(--sans);
+      font-size: 15px;
+      font-weight: 600;
+      margin: 20px 0 8px;
+    }
+    p { margin: 0 0 15px; max-width: 74ch; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 20px 22px;
+      margin: 16px 0 26px;
+      min-width: 0;
+    }
+    .toolbar {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.75rem;
-      margin-bottom: 1.25rem;
+      gap: 8px;
       align-items: center;
+      margin-bottom: 14px;
+      min-width: 0;
     }
-    button {
+    .toolbar-between { justify-content: space-between; }
+    button.btn, button.theme-btn {
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--ink);
       cursor: pointer;
+    }
+    button.btn:hover:enabled, button.theme-btn:hover:enabled {
+      border-color: var(--teal);
+      background: var(--teal-tint);
+    }
+    button.btn:disabled { opacity: 0.52; cursor: not-allowed; }
+    button.btn.primary, button.btn.active {
+      background: var(--primary-bg);
+      color: var(--primary-fg);
+      border-color: var(--primary-border);
+    }
+    button.btn.primary:hover:enabled, button.btn.active:hover:enabled {
+      background: var(--primary-hover);
+      color: var(--primary-fg);
+    }
+    button.btn-small, button.theme-btn { padding: 4px 10px; font-size: 12px; }
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+      gap: 20px;
+      min-width: 0;
+    }
+    .col { min-width: 0; }
+    .field-label {
+      display: block;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .field-label-spaced { margin-top: 12px; }
+    .field-select, .code-input {
+      width: 100%;
+      max-width: 100%;
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 0.6rem 1rem;
-      font-weight: 600;
-      font-size: 0.88rem;
-      color: var(--text);
-      background: var(--panel-alt);
-      transition: filter 0.15s ease, border-color 0.15s ease;
+      color: var(--ink);
+      padding: 8px 10px;
+      font-size: 13px;
     }
-    button:hover:enabled { filter: brightness(1.15); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-pass { background: #064e3b; border-color: #059669; }
-    .btn-audit { background: #7f1d1d; border-color: #dc2626; }
-    .btn-accent { background: #0c4a6e; border-color: #0284c7; }
-    .legend-bar {
+    .field-select { font-family: var(--sans); }
+    .code-input {
+      min-height: 185px;
+      resize: vertical;
+      line-height: 1.48;
+      font-size: 12.5px;
+    }
+    .note-box {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.52;
+      min-width: 0;
+    }
+    .note-heading {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--teal);
+      margin-bottom: 4px;
+    }
+    .note-heading-spaced { margin-top: 10px; }
+    .note-text { margin: 0; overflow-wrap: anywhere; }
+    .param-list {
+      margin: 4px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 12.5px;
+      overflow-wrap: anywhere;
+    }
+    .param-list li { margin-bottom: 4px; }
+    .result-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 15px;
+      min-height: 235px;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      min-width: 0;
+    }
+    .code-pre {
+      margin: 0;
+      padding: 12px 14px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      max-width: 100%;
+      overflow-x: auto;
+    }
+    .tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .tag-PASS {
+      background: var(--teal-tint);
+      color: var(--teal);
+      border: 1px solid var(--teal-border);
+    }
+    .tag-HOLD, .tag-INSUFFICIENT_POWER {
+      background: var(--amber-tint);
+      color: var(--amber);
+      border: 1px solid var(--amber-border);
+    }
+    .tag-FAIL {
+      background: var(--red-tint);
+      color: var(--red);
+      border: 1px solid var(--red-border);
+    }
+    .outcome-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-      gap: 0.75rem;
-      background: var(--panel);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 16px 0 26px;
+    }
+    .outcome-card {
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 0.85rem 1rem;
-      margin-bottom: 1.25rem;
-      font-size: 0.82rem;
-    }
-    .legend-item {
-      display: flex;
-      align-items: baseline;
-      gap: 0.5rem;
+      padding: 14px 16px;
       min-width: 0;
+    }
+    .outcome-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .outcome-card p {
+      margin: 0;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.52;
       color: var(--muted);
     }
-    .status-strip {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-      gap: 1rem;
-      margin-bottom: 1.5rem;
+    .mono-muted {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
     }
-    .stat-card {
-      background: var(--panel);
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+      gap: 10px;
+      margin: 12px 0 16px;
+    }
+    .stat-item {
+      background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.95rem 1.1rem;
+      border-radius: 8px;
+      padding: 10px 12px;
       min-width: 0;
     }
     .stat-label {
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
       color: var(--muted);
-      font-size: 0.76rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
     }
     .stat-value {
-      font-size: 1.2rem;
+      font-family: var(--mono);
+      font-size: 13.5px;
       font-weight: 700;
-      margin-top: 0.3rem;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      margin-top: 4px;
       overflow-wrap: anywhere;
     }
-    .pill {
-      display: inline-block;
-      padding: 0.15rem 0.55rem;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 700;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      white-space: nowrap;
-    }
-    .pill-PASS { background: rgba(16, 185, 129, 0.18); color: #34d399; }
-    .pill-FAIL { background: rgba(239, 68, 68, 0.2); color: #f87171; }
-    .pill-HOLD { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
-    .pill-INSUFFICIENT_POWER { background: rgba(167, 139, 250, 0.22); color: #c4b5fd; }
-    .filter-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 1rem;
-    }
-    .filter-pill {
-      padding: 0.4rem 0.85rem;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      color: var(--muted);
-    }
-    .filter-pill.active {
-      background: rgba(56, 189, 248, 0.16);
-      border-color: var(--accent);
-      color: var(--text);
-    }
-    .grid {
+    .stat-ok { color: var(--teal); }
+    .stat-bad { color: var(--red); }
+    .check-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
-      gap: 1rem;
-      margin-bottom: 2rem;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr));
+      gap: 12px;
+      margin: 14px 0 22px;
     }
-    .gate-card {
-      background: var(--panel);
+    .check-card {
+      background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1rem 1.15rem;
+      border-radius: 9px;
+      padding: 13px 14px;
+      font-family: var(--sans);
       min-width: 0;
     }
-    .gate-head {
+    .check-head {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.5rem;
+      gap: 6px;
+      margin-bottom: 5px;
       min-width: 0;
     }
-    .gate-name {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.88rem;
+    .check-name {
+      font-family: var(--mono);
+      font-size: 13px;
       font-weight: 600;
-      color: var(--accent);
+      color: var(--teal);
       overflow-wrap: anywhere;
     }
-    .gate-summary { font-size: 0.88rem; color: var(--text); margin: 0.35rem 0 0.6rem; }
-    .finding {
-      margin-top: 0.5rem;
-      padding: 0.55rem 0.7rem;
-      background: rgba(239, 68, 68, 0.1);
-      border-left: 3px solid var(--fail);
-      border-radius: 4px;
-      font-size: 0.82rem;
-      overflow-wrap: anywhere;
-    }
-    .playground {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.2rem;
-      margin-bottom: 2rem;
-      display: grid;
-      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-      gap: 1.25rem;
-    }
-    @media (max-width: 860px) {
-      .playground { grid-template-columns: minmax(0, 1fr); }
-      header, main { padding-left: 1rem; padding-right: 1rem; }
-    }
-    .pg-col { min-width: 0; }
-    .pg-select, .pg-textarea {
-      width: 100%;
-      background: #0d1424;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      color: var(--text);
-      padding: 0.6rem 0.75rem;
-      font-size: 0.86rem;
-    }
-    .pg-textarea {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      min-height: 185px;
-      resize: vertical;
-      margin-top: 0.55rem;
-      line-height: 1.45;
-    }
-    .pg-why-box {
-      background: var(--panel-alt);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.75rem 0.9rem;
-      margin: 0.75rem 0;
-      font-size: 0.84rem;
-    }
-    .pg-why-label {
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--accent);
-      margin-bottom: 0.25rem;
-    }
-    .pg-param-list {
-      margin: 0.5rem 0 0;
-      padding-left: 1.1rem;
+    .check-meta {
+      font-family: var(--mono);
+      font-size: 11.5px;
       color: var(--muted);
-      font-size: 0.8rem;
+      overflow-wrap: anywhere;
     }
-    .pg-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.55rem;
-      margin-top: 0.65rem;
+    .check-summary {
+      font-size: 13.5px;
+      line-height: 1.5;
+      margin: 6px 0 0;
+      overflow-wrap: anywhere;
     }
-    .pg-result-box {
-      background: #0d1424;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.95rem;
-      min-height: 260px;
-      min-width: 0;
+    .finding-note {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      line-height: 1.48;
+      background: var(--red-tint);
+      color: var(--red);
+      border: 1px solid var(--red-border);
+      overflow-wrap: anywhere;
+    }
+    .finding-fix {
+      display: block;
+      margin-top: 4px;
+      color: var(--ink);
     }
     .table-wrap {
       width: 100%;
+      max-width: 100%;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
+      background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--panel);
+      border-radius: 9px;
+      margin-top: 10px;
     }
-    table {
+    .data-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.84rem;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.45;
     }
-    th, td {
-      padding: 0.65rem 0.85rem;
+    .data-table th, .data-table td {
+      padding: 8px 11px;
       text-align: left;
       border-bottom: 1px solid var(--border);
+      vertical-align: top;
     }
-    tr:last-child td { border-bottom: none; }
-    th { background: var(--panel-alt); color: var(--muted); font-weight: 600; }
-    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.81rem; }
-    .section-title { font-size: 1.05rem; margin: 1.5rem 0 0.75rem; }
-    .empty-hint { color: var(--muted); font-size: 0.86rem; padding: 0.5rem 0; }
+    .data-table thead th {
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--subtle);
+      white-space: nowrap;
+    }
+    .data-table tbody tr:last-child td { border-bottom: 0; }
+    .empty-hint {
+      font-family: var(--sans);
+      font-size: 13.5px;
+      color: var(--muted);
+      padding: 6px 0;
+    }
+    @media (max-width: 820px) {
+      .split-grid, .outcome-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .wrap { padding: 24px 16px 56px; }
+      .panel { padding: 16px; }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <h1>Invaria Mission Control</h1>
-      <p>Scientific, Physical, Biomolecular, Statistical &amp; Safety Invariant Control Plane</p>
-    </div>
-    <div class="tenant-bar">
-      <label for="tenantInput">Tenant (RLS):</label>
-      <input id="tenantInput" type="text" value="default" maxlength="64" />
-      <button id="refreshBtn" type="button">Refresh Ledger</button>
-    </div>
-  </header>
-  <main>
-    <div class="controls">
-      <button id="btnPassing" class="btn-pass" type="button">
-        Run Passing Baseline (5 Domains)
-      </button>
-      <button id="btnFailures" class="btn-audit" type="button">
-        Run Silent-Bug Audit (Catch 5 Hidden Failures)
-      </button>
-      <button id="btnSarif" type="button" disabled>Download SARIF 2.1.0</button>
-      <button id="btnMarkdown" type="button" disabled>Copy Markdown</button>
-      <span id="toast" style="color: var(--muted); font-size: 0.85rem;"></span>
-    </div>
+  <main class="wrap">
+    <nav class="top-nav" aria-label="Breadcrumb">
+      <div class="top-nav-crumbs">
+        <a
+          href="https://zuhalsicimkaradavut.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Zuhal Karadavut</a>
+        <span aria-hidden="true">/</span>
+        <span>Invaria</span>
+        <span aria-hidden="true">/</span>
+        <span>Local server</span>
+      </div>
+      <div class="top-nav-tools">
+        <label for="tenantInput">Tenant (RLS):</label>
+        <input id="tenantInput" class="tenant-input" type="text" value="default" maxlength="64" />
+        <button id="refreshBtn" class="btn btn-small" type="button">Refresh log</button>
+        <button id="themeToggle" class="theme-btn" type="button">Dark theme</button>
+      </div>
+    </nav>
 
-    <div class="legend-bar" aria-label="Four-State Verdict Legend">
-      <div class="legend-item">
-        <span class="pill pill-PASS">PASS</span>
-        <span>invariant holds</span>
-      </div>
-      <div class="legend-item">
-        <span class="pill pill-HOLD">HOLD</span>
-        <span>rescued by exact fallback or borderline</span>
-      </div>
-      <div class="legend-item">
-        <span class="pill pill-INSUFFICIENT_POWER">INSUFFICIENT_POWER</span>
-        <span>benchmark sample too small to prove non-regression</span>
-      </div>
-      <div class="legend-item">
-        <span class="pill pill-FAIL">FAIL</span>
-        <span>invariant violated</span>
-      </div>
+    <div class="eyebrow">
+      Local Verification Server &middot; Numerical, Physical &amp; Statistical Checks in Python
     </div>
+    <h1>Fifteen Checks for Silent Failures When Aggregate Metrics Pass</h1>
+    <p class="lede">
+      Run any of the 15 checks against the local Python process, inspect multi-check suites with
+      tenant-isolated SHA-256 log chaining, and export SARIF 2.1.0 or Markdown summaries.
+    </p>
 
-    <div class="status-strip">
-      <div class="stat-card">
-        <div class="stat-label">Latest Suite Verdict</div>
-        <div id="statVerdict" class="stat-value">-</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Latest Run ID</div>
-        <div id="statRunId" class="stat-value">-</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Registered Gates</div>
-        <div id="statGates" class="stat-value">15</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">SHA-256 Hash-Chain Ledger</div>
-        <div id="statChain" class="stat-value">VERIFIED</div>
-      </div>
-    </div>
+    <h2>1. Test a single check in Python</h2>
+    <section class="panel" aria-label="Single-check runner">
+      <div class="split-grid">
+        <div class="col">
+          <label for="pgGateSelect" class="field-label">
+            Check (15 checks across 5 domains)
+          </label>
+          <select id="pgGateSelect" class="field-select"></select>
 
-    <h2 class="section-title">Interactive Single-Gate Playground</h2>
-    <section class="playground" aria-label="Single-Gate Playground">
-      <div class="pg-col">
-        <label for="pgGateSelect" style="font-size:0.82rem;color:var(--muted);">
-          Select Verification Gate (15 Registered):
-        </label>
-        <select id="pgGateSelect" class="pg-select"></select>
-        <div class="pg-why-box">
-          <div class="pg-why-label">Why standard tests miss this</div>
-          <div id="pgWhyText">Select a gate to inspect its domain invariant and parameters.</div>
-          <ul id="pgParamList" class="pg-param-list"></ul>
-        </div>
-        <div class="pg-actions">
-          <button id="btnLoadPassing" type="button">Load Passing Preset</button>
-          <button id="btnLoadBuggy" type="button">Load Buggy Preset</button>
-          <button id="btnRunGate" class="btn-accent" type="button">Run Gate</button>
-        </div>
-        <textarea id="pgParams" class="pg-textarea" spellcheck="false">{}</textarea>
-      </div>
-      <div class="pg-col">
-        <div style="font-size:0.82rem;color:var(--muted);margin-bottom:0.35rem;">
-          Live Gate Verdict, Metrics &amp; Remediation:
-        </div>
-        <div id="pgResult" class="pg-result-box">
-          <div class="empty-hint">
-            Choose a preset or edit the JSON parameters, then click Run Gate.
+          <div class="note-box">
+            <div class="note-heading">What goes wrong</div>
+            <p id="pgWhyText" class="note-text">
+              Select a check to inspect its invariant and parameters.
+            </p>
+            <div class="note-heading note-heading-spaced">Key parameters</div>
+            <ul id="pgParamList" class="param-list"></ul>
           </div>
+
+          <div class="toolbar">
+            <button id="btnLoadPassing" class="btn" type="button">Valid input</button>
+            <button id="btnLoadBuggy" class="btn" type="button">Silent-bug input</button>
+            <button id="btnRunGate" class="btn primary" type="button">Run check in Python</button>
+          </div>
+
+          <label for="pgParams" class="field-label field-label-spaced">
+            Input parameters (JSON)
+          </label>
+          <textarea id="pgParams" class="code-input" spellcheck="false">{}</textarea>
+        </div>
+
+        <div class="col">
+          <div class="field-label">Measured result</div>
+          <div id="pgResult" class="result-box">
+            <div class="empty-hint">
+              Choose Valid input or Silent-bug input, edit the JSON parameters, and run the check.
+            </div>
+          </div>
+
+          <div class="toolbar toolbar-between" style="margin-top:14px;margin-bottom:6px;">
+            <span class="field-label" style="margin-bottom:0;">
+              Python call (<code>invaria.check</code>)
+            </span>
+          </div>
+          <pre class="code-pre"><code id="pgSnippetCode">import invaria</code></pre>
         </div>
       </div>
     </section>
 
-    <h2 class="section-title">Gate Execution Telemetry</h2>
-    <div id="domainFilters" class="filter-pills" role="tablist" aria-label="Domain Filters">
-      <button type="button" class="filter-pill active" data-domain="all">All Domains</button>
-      <button type="button" class="filter-pill" data-domain="precision">Precision</button>
-      <button type="button" class="filter-pill" data-domain="physics_sim">Physics &amp; Sim</button>
-      <button type="button" class="filter-pill" data-domain="bio_imaging">Bio &amp; Imaging</button>
-      <button type="button" class="filter-pill" data-domain="stats_eval">Stats &amp; Eval</button>
-      <button type="button" class="filter-pill" data-domain="agent_data_safety">
-        Agent &amp; Data Safety
-      </button>
-    </div>
-    <div id="gateGrid" class="grid">
-      <div class="empty-hint">
-        Run a suite above to populate domain telemetry cards.
-      </div>
+    <h2>2. Why four outcomes instead of pass or fail</h2>
+    <div class="outcome-grid" aria-label="Four outcomes">
+      <article class="outcome-card">
+        <div class="outcome-head">
+          <span class="tag tag-PASS">PASS</span>
+          <span class="mono-muted">exit 0</span>
+        </div>
+        <p>
+          The measured invariant holds within numerical, physical, stereochemical, or statistical
+          tolerance.
+        </p>
+      </article>
+      <article class="outcome-card">
+        <div class="outcome-head">
+          <span class="tag tag-HOLD">HOLD</span>
+          <span class="mono-muted">exit 2</span>
+        </div>
+        <p>
+          Borderline practical effect size, or a runtime fallback to an exact solver repaired a
+          surrogate conservation breach.
+        </p>
+      </article>
+      <article class="outcome-card">
+        <div class="outcome-head">
+          <span class="tag tag-INSUFFICIENT_POWER">INSUFFICIENT_POWER</span>
+          <span class="mono-muted">exit 2</span>
+        </div>
+        <p>
+          The paired sample count or observation window lacks statistical power to rule out the
+          target regression size.
+        </p>
+      </article>
+      <article class="outcome-card">
+        <div class="outcome-head">
+          <span class="tag tag-FAIL">FAIL</span>
+          <span class="mono-muted">exit 2</span>
+        </div>
+        <p>
+          The invariant failed, with measured drift, the violated threshold, and a concrete fix
+          note.
+        </p>
+      </article>
     </div>
 
-    <h2 class="section-title">Tenant-Isolated Audit Ledger</h2>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Run ID</th>
-            <th>Suite</th>
-            <th>Verdict</th>
-            <th>Gates</th>
-            <th>Prev Hash &rarr; Entry Hash (SHA-256)</th>
-          </tr>
-        </thead>
-        <tbody id="ledgerBody"></tbody>
-      </table>
+    <h2>3. Run a multi-check suite and inspect the hash-chained log</h2>
+    <div class="panel">
+      <div class="toolbar">
+        <button id="btnPassing" class="btn primary" type="button">
+          Run 15-check valid baseline
+        </button>
+        <button id="btnFailures" class="btn" type="button">
+          Run 5 hidden-bug examples
+        </button>
+        <button id="btnSarif" class="btn" type="button" disabled>Download SARIF 2.1.0</button>
+        <button id="btnMarkdown" class="btn" type="button" disabled>Copy Markdown</button>
+        <span id="toast" class="mono-muted"></span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat-label">Suite outcome</div>
+          <div id="statVerdict" class="stat-value">-</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Run ID</div>
+          <div id="statRunId" class="stat-value">-</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">Registered checks</div>
+          <div id="statGates" class="stat-value">15</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label">SHA-256 log chain</div>
+          <div id="statChain" class="stat-value stat-ok">verified</div>
+        </div>
+      </div>
+
+      <div id="domainFilters" class="toolbar" role="tablist" aria-label="Domain filter">
+        <button type="button" class="btn filter-btn active" data-domain="all">All domains</button>
+        <button type="button" class="btn filter-btn" data-domain="precision">Precision</button>
+        <button type="button" class="btn filter-btn" data-domain="physics_sim">
+          Physics &amp; Simulation
+        </button>
+        <button type="button" class="btn filter-btn" data-domain="bio_imaging">
+          Biomolecular Geometry
+        </button>
+        <button type="button" class="btn filter-btn" data-domain="stats_eval">
+          Statistical Power
+        </button>
+        <button type="button" class="btn filter-btn" data-domain="agent_data_safety">
+          Sandbox &amp; SQL Parity
+        </button>
+      </div>
+
+      <div id="gateGrid" class="check-grid">
+        <div class="empty-hint">Run a suite above to inspect per-check measurements.</div>
+      </div>
+
+      <h3>Tenant-scoped SHA-256 hash-chained run log</h3>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Run ID</th>
+              <th>Suite</th>
+              <th>Outcome</th>
+              <th>Checks</th>
+              <th>SHA-256 chain (prev &rarr; entry)</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
     </div>
   </main>
 
@@ -536,6 +825,33 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
     let currentReport = null;
     let activeDomainFilter = "all";
     let gateCatalogCache = {};
+
+    function getEffectiveTheme() {
+      const explicit = document.documentElement.getAttribute("data-theme");
+      if (explicit === "dark" || explicit === "light") return explicit;
+      if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        return "dark";
+      }
+      return "light";
+    }
+
+    function syncThemeButton() {
+      const btn = document.getElementById("themeToggle");
+      if (btn === null) return;
+      btn.textContent = getEffectiveTheme() === "dark" ? "Light theme" : "Dark theme";
+    }
+
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      const next = getEffectiveTheme() === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      try {
+        localStorage.setItem("theme", next);
+      } catch (_err) {
+        // Ignore storage errors.
+      }
+      syncThemeButton();
+    });
+    syncThemeButton();
 
     function escapeHtml(raw) {
       const str = String(raw === null || raw === undefined ? "" : raw);
@@ -564,7 +880,7 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
         `- **Run ID:** \`${rep.run_id}\``,
         `- **Tenant:** \`${rep.tenant_id}\``,
         "",
-        "| Gate | Domain | Verdict | Summary |",
+        "| Check | Domain | Outcome | Summary |",
         "| :--- | :--- | :---: | :--- |"
       ];
       for (const g of rep.gates) {
@@ -575,13 +891,13 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
 
     function renderFindingsHtml(findings) {
       return (findings || []).map(f => {
-        const sev = escapeHtml(String(f.severity || "").toUpperCase());
         const code = escapeHtml(f.code);
         const msg = escapeHtml(f.message);
         const rem = f.remediation
-          ? ` <em>Fix: ${escapeHtml(f.remediation)}</em>`
+          ? `<span class="finding-fix"><strong>Fix note:</strong> ` +
+            `${escapeHtml(f.remediation)}</span>`
           : "";
-        return `<div class="finding"><strong>[${sev}] ${code}:</strong> ${msg}${rem}</div>`;
+        return `<div class="finding-note"><strong>${code}:</strong> ${msg}${rem}</div>`;
       }).join("");
     }
 
@@ -591,7 +907,7 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
       if (currentReport === null) {
         grid.innerHTML =
           `<div class="empty-hint">` +
-          `Run a suite above to populate domain telemetry cards.</div>`;
+          `Run a suite above to inspect per-check measurements.</div>`;
         return;
       }
       const visible = currentReport.gates.filter(g =>
@@ -600,25 +916,25 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
       if (visible.length === 0) {
         const domCode = escapeHtml(activeDomainFilter);
         grid.innerHTML =
-          `<div class="empty-hint">No gates in the current report match ` +
-          `domain filter <code>${domCode}</code>.</div>`;
+          `<div class="empty-hint">No checks in the current report match ` +
+          `domain <code>${domCode}</code>.</div>`;
         return;
       }
       for (const g of visible) {
         const card = document.createElement("div");
-        card.className = "gate-card";
+        card.className = "check-card";
         const verdictSafe = escapeHtml(g.verdict);
         const durMs = Number(g.duration_ms).toFixed(2);
         const findingsHtml = renderFindingsHtml(g.findings);
         card.innerHTML = `
-          <div class="gate-head">
-            <span class="gate-name">${escapeHtml(g.gate_name)}</span>
-            <span class="pill pill-${verdictSafe}">${verdictSafe}</span>
+          <div class="check-head">
+            <span class="check-name">${escapeHtml(g.gate_name)}</span>
+            <span class="tag tag-${verdictSafe}">${verdictSafe}</span>
           </div>
-          <div style="font-size:0.76rem;color:var(--muted);">
-            Domain: <code>${escapeHtml(g.domain)}</code> &bull; ${durMs} ms
+          <div class="check-meta">
+            domain: <code>${escapeHtml(g.domain)}</code> &middot; ${durMs} ms
           </div>
-          <div class="gate-summary">${escapeHtml(g.summary)}</div>
+          <div class="check-summary">${escapeHtml(g.summary)}</div>
           ${findingsHtml}
         `;
         grid.appendChild(card);
@@ -629,7 +945,7 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
       currentReport = rep;
       const verdictSafe = escapeHtml(rep.verdict);
       document.getElementById("statVerdict").innerHTML =
-        `<span class="pill pill-${verdictSafe}">${verdictSafe}</span>`;
+        `<span class="tag tag-${verdictSafe}">${verdictSafe}</span>`;
       document.getElementById("statRunId").textContent = rep.run_id;
       document.getElementById("btnSarif").disabled = false;
       document.getElementById("btnMarkdown").disabled = false;
@@ -639,14 +955,13 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
     async function refreshLedger() {
       const res = await fetch("/v1/runs", { headers: tenantHeaders() });
       if (res.ok === false) {
-        setToast("Invalid tenant header.");
+        setToast("Invalid tenant identifier.");
         return;
       }
       const data = await res.json();
-      document.getElementById("statChain").textContent =
-        data.chain_valid ? "VERIFIED" : "TAMPERED";
-      document.getElementById("statChain").style.color =
-        data.chain_valid ? "var(--pass)" : "var(--fail)";
+      const chainEl = document.getElementById("statChain");
+      chainEl.textContent = data.chain_valid ? "verified" : "tampered";
+      chainEl.className = data.chain_valid ? "stat-value stat-ok" : "stat-value stat-bad";
       const tbody = document.getElementById("ledgerBody");
       tbody.innerHTML = "";
       for (const r of data.runs) {
@@ -655,7 +970,7 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
         tr.innerHTML = `
           <td><code>${escapeHtml(r.run_id)}</code></td>
           <td>${escapeHtml(r.suite_name)}</td>
-          <td><span class="pill pill-${verdictSafe}">${verdictSafe}</span></td>
+          <td><span class="tag tag-${verdictSafe}">${verdictSafe}</span></td>
           <td>${escapeHtml(r.gate_count)}</td>
           <td>
             <code>${escapeHtml(String(r.prev_hash).slice(0, 10))}&hellip; &rarr;
@@ -694,18 +1009,20 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
       return info;
     }
 
-    async function selectPlaygroundGate(gateName, presetKind) {
+    async function selectSingleCheck(gateName, presetKind) {
       const info = await fetchGateCatalog(gateName);
       if (info === null) return;
       document.getElementById("pgWhyText").textContent = info.plain_why;
       const listEl = document.getElementById("pgParamList");
-      listEl.innerHTML = (info.key_params || []).slice(0, 4).map(p =>
+      listEl.innerHTML = (info.key_params || []).slice(0, 5).map(p =>
         `<li><code>${escapeHtml(p.name)}</code> ` +
         `(<code>${escapeHtml(p.type_and_default)}</code>): ` +
         `${escapeHtml(p.description)}</li>`
       ).join("");
       const sample = presetKind === "failing" ? info.failing_example : info.passing_example;
       document.getElementById("pgParams").value = JSON.stringify(sample, null, 2);
+      document.getElementById("pgSnippetCode").textContent =
+        info.python_snippet || `import invaria\ninvaria.check("${gateName}")`;
     }
 
     function renderSingleGateResult(rep) {
@@ -714,9 +1031,9 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
       const durMs = Number(rep.duration_ms).toFixed(2);
       const metricEntries = Object.entries(rep.metrics || {});
       const metricsTable = metricEntries.length > 0
-        ? `<div class="table-wrap" style="margin-top:0.65rem;">
-             <table>
-               <thead><tr><th>Metric</th><th>Measured Value</th></tr></thead>
+        ? `<div class="table-wrap">
+             <table class="data-table">
+               <thead><tr><th>Measured quantity</th><th>Value</th></tr></thead>
                <tbody>${metricEntries.map(([k, v]) =>
                  `<tr><td><code>${escapeHtml(k)}</code></td>` +
                  `<td><code>${escapeHtml(v)}</code></td></tr>`
@@ -726,20 +1043,20 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
         : "";
       const findingsHtml = renderFindingsHtml(rep.findings);
       box.innerHTML = `
-        <div class="gate-head">
-          <span class="gate-name">${escapeHtml(rep.gate_name)}</span>
-          <span class="pill pill-${verdictSafe}">${verdictSafe}</span>
+        <div class="check-head">
+          <span class="check-name">${escapeHtml(rep.gate_name)}</span>
+          <span class="tag tag-${verdictSafe}">${verdictSafe}</span>
         </div>
-        <div style="font-size:0.78rem;color:var(--muted);">
-          Domain: <code>${escapeHtml(rep.domain)}</code> &bull; ${durMs} ms
+        <div class="check-meta">
+          domain: <code>${escapeHtml(rep.domain)}</code> &middot; ${durMs} ms
         </div>
-        <div class="gate-summary">${escapeHtml(rep.summary)}</div>
+        <div class="check-summary">${escapeHtml(rep.summary)}</div>
         ${findingsHtml}
         ${metricsTable}
       `;
     }
 
-    async function runPlaygroundGate() {
+    async function runSelectedCheck() {
       const gateName = document.getElementById("pgGateSelect").value;
       if (gateName === "") return;
       let parsedParams = {};
@@ -748,8 +1065,7 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
       } catch (err) {
         const errMsg = escapeHtml(err.message);
         document.getElementById("pgResult").innerHTML =
-          `<div class="finding"><strong>[JSON ERROR]</strong> ` +
-          `Invalid parameter JSON: ${errMsg}</div>`;
+          `<div class="finding-note"><strong>JSON error:</strong> ${errMsg}</div>`;
         return;
       }
       const res = await fetch(`/v1/gates/${encodeURIComponent(gateName)}/run`, {
@@ -761,13 +1077,13 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
       if (res.ok === false) {
         const apiErr = escapeHtml(payload.detail || res.status);
         document.getElementById("pgResult").innerHTML =
-          `<div class="finding"><strong>[API ERROR]</strong> ${apiErr}</div>`;
+          `<div class="finding-note"><strong>API error:</strong> ${apiErr}</div>`;
         return;
       }
       renderSingleGateResult(payload);
     }
 
-    async function initPlayground() {
+    async function initChecks() {
       const res = await fetch("/v1/gates");
       if (res.ok === false) return;
       const gates = await res.json();
@@ -778,30 +1094,30 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
         return `<option value="${gName}">${gName} (${gDom})</option>`;
       }).join("");
       if (gates.length > 0) {
-        await selectPlaygroundGate(gates[0].name, "passing");
+        await selectSingleCheck(gates[0].name, "passing");
       }
     }
 
     document.getElementById("domainFilters").addEventListener("click", (ev) => {
-      const btn = ev.target.closest(".filter-pill");
+      const btn = ev.target.closest(".filter-btn");
       if (btn === null) return;
       activeDomainFilter = btn.getAttribute("data-domain") || "all";
-      for (const el of document.querySelectorAll(".filter-pill")) {
+      for (const el of document.querySelectorAll(".filter-btn")) {
         el.classList.toggle("active", el === btn);
       }
       renderGateGrid();
     });
 
     document.getElementById("pgGateSelect").addEventListener("change", (ev) => {
-      selectPlaygroundGate(ev.target.value, "passing");
+      selectSingleCheck(ev.target.value, "passing");
     });
     document.getElementById("btnLoadPassing").addEventListener("click", () => {
-      selectPlaygroundGate(document.getElementById("pgGateSelect").value, "passing");
+      selectSingleCheck(document.getElementById("pgGateSelect").value, "passing");
     });
     document.getElementById("btnLoadBuggy").addEventListener("click", () => {
-      selectPlaygroundGate(document.getElementById("pgGateSelect").value, "failing");
+      selectSingleCheck(document.getElementById("pgGateSelect").value, "failing");
     });
-    document.getElementById("btnRunGate").addEventListener("click", runPlaygroundGate);
+    document.getElementById("btnRunGate").addEventListener("click", runSelectedCheck);
 
     document.getElementById("btnPassing").addEventListener("click", () => triggerDemo("passing"));
     document.getElementById("btnFailures").addEventListener(
@@ -829,13 +1145,13 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
     document.getElementById("btnMarkdown").addEventListener("click", async () => {
       if (currentReport === null) return;
       await navigator.clipboard.writeText(toMarkdown(currentReport));
-      setToast("Markdown report copied to clipboard.");
+      setToast("Markdown summary copied to clipboard.");
     });
 
     fetch("/healthz").then(r => r.json()).then(d => {
       document.getElementById("statGates").textContent = String(d.registered_gates);
     });
-    initPlayground();
+    initChecks();
     refreshLedger();
   </script>
 </body>
@@ -844,16 +1160,16 @@ _MISSION_CONTROL_HTML = r"""<!DOCTYPE html>
 
 
 def create_app(ledger_path: Path | None = None) -> FastAPI:
-    """Creates a configured FastAPI verification control plane instance."""
+    """Creates a configured FastAPI verification server instance."""
     ledger: AuditLedger = _build_default_ledger(ledger_path)
     metrics = _MetricsRegistry()
 
     fastapi_app = FastAPI(
-        title="Invaria Control Plane",
+        title="Invaria Verification Server",
         version=__version__,
         description=(
-            "Multi-tenant scientific, physical, biomolecular, statistical, "
-            "and agent/data safety verification service."
+            "Local HTTP interface and tenant-scoped SHA-256 run log for numerical, "
+            "physical, biomolecular, statistical, and SQL or sandbox checks."
         ),
     )
 
@@ -868,8 +1184,8 @@ def create_app(ledger_path: Path | None = None) -> FastAPI:
         return response
 
     @fastapi_app.get("/", response_class=HTMLResponse)
-    def mission_control() -> HTMLResponse:
-        return HTMLResponse(content=_MISSION_CONTROL_HTML)
+    def local_web_index() -> HTMLResponse:
+        return HTMLResponse(content=_LOCAL_WEB_HTML)
 
     @fastapi_app.get("/healthz")
     def healthz() -> dict[str, Any]:

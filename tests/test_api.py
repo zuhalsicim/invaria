@@ -1,4 +1,4 @@
-"""FastAPI Mission Control, W3C traceparent, Prometheus metrics, and RLS isolation tests."""
+"""FastAPI local web interface, W3C traceparent, Prometheus metrics, and RLS isolation tests."""
 
 from __future__ import annotations
 
@@ -12,24 +12,31 @@ from invaria.api.app import create_app
 _TRACEPARENT_PATTERN = re.compile(r"^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$")
 
 
-def test_mission_control_health_traceparent_and_gates(tmp_path: Path) -> None:
+def test_local_web_ui_health_traceparent_and_gates(tmp_path: Path) -> None:
     client = TestClient(create_app(ledger_path=tmp_path / "api.sqlite3"))
 
     home = client.get("/")
     assert home.status_code == 200
     assert "text/html" in home.headers["content-type"]
-    assert "Invaria Mission Control" in home.text
-    assert "Run Passing Baseline (5 Domains)" in home.text
-    assert "Run Silent-Bug Audit (Catch 5 Hidden Failures)" in home.text
+    assert "Fifteen Checks for Silent Failures When Aggregate Metrics Pass" in home.text
+    assert "Run 15-check valid baseline" in home.text
+    assert "Run 5 hidden-bug examples" in home.text
     assert "Download SARIF 2.1.0" in home.text
     assert "Copy Markdown" in home.text
+    assert "Dark theme" in home.text
+    assert "--bg: #faf8f5;" in home.text
+    assert "--teal: #0f766e;" in home.text
+    assert "box-shadow" not in home.text
+    assert "Mission Control" not in home.text
+    assert "Control Plane" not in home.text
+    assert "Epistemic" not in home.text
     assert "<script src=" not in home.text
 
     health = client.get("/healthz")
     assert health.status_code == 200
     assert health.json() == {
         "status": "ok",
-        "version": "1.0.0",
+        "version": "1.0.1",
         "registered_gates": 15,
     }
     assert _TRACEPARENT_PATTERN.fullmatch(health.headers["X-Traceparent"]) is not None

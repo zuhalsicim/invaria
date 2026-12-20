@@ -1,5 +1,5 @@
-name: "Invaria Scientific & Systems Verification Gate"
-description: "Run Invaria declarative numerical, physical, biomolecular, statistical, and safety invariant gates with SARIF 2.1.0 and Markdown summaries."
+name: "Invaria Numerical, Physical & Statistical Checks"
+description: "Run Invaria numerical, physical, stereochemical, statistical, and SQL or sandbox checks with SARIF 2.1.0 and Markdown reports."
 author: "Zuhal Karadavut"
 
 branding:

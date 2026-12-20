@@ -44,7 +44,7 @@ def _render_quickstart_overview() -> str:
         "  invaria explain                    Browse plain-English guides for all 15 gates",
         "  invaria explain <gate>             Show parameters, Python snippet, and TOML config",
         "  invaria doctor                     Run an end-to-end self-diagnostic (< 250 ms)",
-        "  invaria serve                      Launch the FastAPI Mission Control Web UI",
+        "  invaria serve                      Start the local FastAPI web interface and REST API",
         "  invaria mcp                        Start the JSON-RPC 2.0 MCP server over stdio",
         "",
         "One-Line Python API:",
@@ -226,7 +226,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser("mcp", help="Start the JSON-RPC 2.0 MCP server over stdio.")
 
-    p_serve = subparsers.add_parser("serve", help="Start the FastAPI Mission Control server.")
+    p_serve = subparsers.add_parser("serve", help="Start the local FastAPI web server.")
     p_serve.add_argument("--host", default="127.0.0.1", help="Bind host address.")
     p_serve.add_argument("--port", type=int, default=8000, help="Bind TCP port.")
     p_serve.add_argument(

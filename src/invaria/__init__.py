@@ -1,4 +1,4 @@
-"""Invaria: unified scientific, physical, biomolecular, statistical, and agent verification."""
+"""Invaria: Python checks for silent numerical, physical, biomolecular, and statistical failures."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from invaria.core.registry import GateSpec, list_gates
 from invaria.core.runner import run_manifest, run_single_gate
 from invaria.demo import build_demo_manifest
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 
 def check(

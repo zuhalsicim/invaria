@@ -1,15 +1,15 @@
 {
-  "name": "Invaria v1.0.0 Verification Control Plane",
+  "name": "Invaria v1.0.1 Development Container",
   "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
   "postCreateCommand": "python -m pip install --upgrade pip && pip install -e \".[dev,api,postgres]\" && python scripts/build_web.py",
   "forwardPorts": [8000, 8080],
   "portsAttributes": {
     "8000": {
-      "label": "Invaria FastAPI Mission Control",
+      "label": "Invaria Local FastAPI Server",
       "onAutoForward": "notify"
     },
     "8080": {
-      "label": "Invaria Live WASM Browser Playground",
+      "label": "Invaria Static Pyodide Web Note",
       "onAutoForward": "silent"
     }
   },

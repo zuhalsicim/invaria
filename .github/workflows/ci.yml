@@ -40,10 +40,10 @@ jobs:
       - name: Run strict Mypy typecheck
         run: mypy src
 
-      - name: Build static Pyodide WASM browser playground
+      - name: Build static Pyodide WASM web bundle
         run: |
           python scripts/build_web.py
-          test -f web/dist/wheels/invaria-1.0.0-py3-none-any.whl
+          ls web/dist/wheels/invaria-*.whl >/dev/null
           test -f web/dist/catalog.json
           test -f web/dist/index.html
 
@@ -67,7 +67,7 @@ jobs:
         uses: actions/dependency-review-action@v5
 
   deploy:
-    name: Deploy Live WASM Playground to GitHub Pages
+    name: Deploy Static Web Note to GitHub Pages
     needs: [verify]
     runs-on: ubuntu-latest
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

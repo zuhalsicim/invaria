@@ -1,4 +1,4 @@
-"""Comprehensive v1.0.0 ergonomics, Python API, CLI, catalog, API playground, and WAL/O(1) tests."""
+"""Comprehensive v1.0.1 ergonomics, Python API, CLI, catalog, local web UI, and WAL/O(1) tests."""
 
 from __future__ import annotations
 
@@ -31,8 +31,8 @@ from invaria.mcp.server import handle_mcp_request
 ALL_15_GATES: tuple[str, ...] = tuple(sorted(GATE_CATALOG.keys()))
 
 
-def test_version_1_0_0_and_pep561_py_typed_marker() -> None:
-    assert invaria.__version__ == "1.0.0"
+def test_version_1_0_1_and_pep561_py_typed_marker() -> None:
+    assert invaria.__version__ == "1.0.1"
     pkg_dir = Path(invaria.__file__).resolve().parent
     marker = pkg_dir / "py.typed"
     assert marker.exists()
@@ -96,7 +96,7 @@ def test_top_level_python_api_check_gates_demo_and_run(tmp_path: Path) -> None:
     ckpt = tmp_path / "inline.ckpt.jsonl"
     from_obj = invaria.run(inline_manifest, checkpoint_file=str(ckpt), resume=True)
     assert from_obj.verdict == Verdict.PASS
-    assert from_obj.to_sarif()["runs"][0]["tool"]["driver"]["version"] == "1.0.0"
+    assert from_obj.to_sarif()["runs"][0]["tool"]["driver"]["version"] == "1.0.1"
 
 
 @pytest.mark.parametrize("gate_name", ALL_15_GATES)
@@ -130,7 +130,7 @@ def test_cli_zero_arguments_prints_friendly_quickstart(
     rc = main([])
     assert rc == 0
     out = capsys.readouterr().out
-    assert "Invaria v1.0.0" in out
+    assert "Invaria v1.0.1" in out
     for expected_cmd in (
         "invaria demo",
         "invaria init",
@@ -167,7 +167,7 @@ def test_python_m_invaria_module_entrypoint() -> None:
         env={"PYTHONPATH": env_pythonpath, "PATH": ""},
     )
     assert proc_ver.returncode == 0
-    assert "invaria 1.0.0" in proc_ver.stdout
+    assert "invaria 1.0.1" in proc_ver.stdout
 
 
 def test_cli_init_minimal_full_and_overwrite_protection(
@@ -267,10 +267,9 @@ def test_cli_doctor_self_diagnostic_markdown_and_json(
     assert float(doc["duration_ms"]) < 250.0
 
 
-def test_api_single_gate_catalog_run_and_modern_mission_control_ui(tmp_path: Path) -> None:
-    client = TestClient(create_app(ledger_path=tmp_path / "playground_api.sqlite3"))
+def test_api_single_gate_catalog_run_and_scientific_web_ui(tmp_path: Path) -> None:
+    client = TestClient(create_app(ledger_path=tmp_path / "local_web_api.sqlite3"))
 
-    # UI elements required for v0.2.0 Mission Control
     home = client.get("/")
     assert home.status_code == 200
     html = home.text
@@ -279,23 +278,28 @@ def test_api_single_gate_catalog_run_and_modern_mission_control_ui(tmp_path: Pat
         "HOLD",
         "INSUFFICIENT_POWER",
         "FAIL",
-        "All Domains",
+        "All domains",
         "Precision",
-        "Physics &amp; Sim",
-        "Bio &amp; Imaging",
-        "Stats &amp; Eval",
-        "Agent &amp; Data Safety",
-        "Interactive Single-Gate Playground",
-        "Why standard tests miss this",
-        "Load Passing Preset",
-        "Load Buggy Preset",
-        "Run Gate",
+        "Physics &amp; Simulation",
+        "Biomolecular Geometry",
+        "Statistical Power",
+        "Sandbox &amp; SQL Parity",
+        "1. Test a single check in Python",
+        "2. Why four outcomes instead of pass or fail",
+        "What goes wrong",
+        "Valid input",
+        "Silent-bug input",
+        "Run check in Python",
+        "Dark theme",
+        'localStorage.getItem("theme")',
         "escapeHtml",
         "overflow-x: auto",
     ):
         assert expected_snippet in html
     assert "\u2014" not in html
     assert "&mdash;" not in html
+    for banned in ("Control Plane", "Mission Control", "Epistemic", "Live Browser Playground"):
+        assert banned.lower() not in html.lower()
     # Zero exclamation marks anywhere outside <!DOCTYPE html>
     body_after_doctype = html.split("<!DOCTYPE html>", 1)[1]
     assert "!" not in body_after_doctype
@@ -317,7 +321,7 @@ def test_api_single_gate_catalog_run_and_modern_mission_control_ui(tmp_path: Pat
     run_pass = client.post(
         "/v1/gates/physics.thermal_conservation/run",
         json={"params": cat_doc["passing_example"]},
-        headers={"X-Tenant-ID": "playground_tenant"},
+        headers={"X-Tenant-ID": "local_check_tenant"},
     )
     assert run_pass.status_code == 200
     assert run_pass.json()["verdict"] == "PASS"
@@ -326,7 +330,7 @@ def test_api_single_gate_catalog_run_and_modern_mission_control_ui(tmp_path: Pat
     run_fail = client.post(
         "/v1/gates/physics.thermal_conservation/run",
         json=cat_doc["failing_example"],
-        headers={"X-Tenant-ID": "playground_tenant"},
+        headers={"X-Tenant-ID": "local_check_tenant"},
     )
     assert run_fail.status_code == 200
     assert run_fail.json()["verdict"] == "FAIL"
@@ -435,9 +439,18 @@ def test_readme_copy_hygiene_zero_em_dashes_and_prose_exclamations() -> None:
     assert b"\r\n" not in raw_bytes
     text = raw_bytes.decode("utf-8")
     assert "\u2014" not in text
+    assert "\u2013" not in text
     lower_text = text.lower()
-    assert "opensearch" not in lower_text
-    assert "llama.cpp" not in lower_text
-    # Strip markdown image badge syntax `![` before checking for prose exclamation marks
-    without_badges = text.replace("![", "[")
-    assert "!" not in without_badges
+    for banned in (
+        "opensearch",
+        "llama.cpp",
+        "shields.io",
+        "control plane",
+        "mission control",
+        "epistemic",
+        "live browser playground",
+        "zero-install",
+    ):
+        assert banned not in lower_text
+    assert "## Scope and limits" in text
+    assert "!" not in text
