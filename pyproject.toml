@@ -12,7 +12,7 @@ authors = [{ name = "Zuhal Karadavut", email = "sicimzuhal@gmail.com" }]
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=2.4.0",
-  "pydantic>=2.14.0",
+  "pydantic>=2.14.4",
   "PyYAML>=6.0.2",
 ]
 
