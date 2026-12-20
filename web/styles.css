@@ -803,12 +803,22 @@ footer {
   }
 }
 
+.theme-btn[hidden],
+[hidden] {
+  display: none;
+}
+
 @media (max-width: 640px) {
   .wrap {
-    padding: 24px 16px 56px;
+    padding: max(24px, env(safe-area-inset-top)) 16px max(56px, env(safe-area-inset-bottom));
   }
 
   .panel {
     padding: 16px;
+  }
+
+  .btn,
+  .theme-btn {
+    min-height: 36px;
   }
 }

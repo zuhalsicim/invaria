@@ -829,7 +829,7 @@ async function initInvariaNote() {
     const catalog = await catalogRes.json();
     const wheelManifest = wheelRes.ok
       ? await wheelRes.json()
-      : { wheel: "wheels/invaria-1.0.1-py3-none-any.whl", version: "1.0.1" };
+      : { wheel: "wheels/invaria-1.0.2-py3-none-any.whl", version: "1.0.2" };
 
     state.catalog = catalog;
     state.gatesByName = {};
@@ -868,6 +868,35 @@ async function initInvariaNote() {
   }
 }
 
+function initOfflinePwa() {
+  const installBtn = document.getElementById("installPwaBtn");
+  let deferredPrompt = null;
+  if (installBtn) {
+    window.addEventListener("beforeinstallprompt", (ev) => {
+      ev.preventDefault();
+      deferredPrompt = ev;
+      installBtn.hidden = false;
+    });
+    window.addEventListener("appinstalled", () => {
+      deferredPrompt = null;
+      installBtn.hidden = true;
+    });
+    installBtn.addEventListener("click", () => {
+      if (deferredPrompt === null) {
+        return;
+      }
+      const promptEvent = deferredPrompt;
+      deferredPrompt = null;
+      installBtn.hidden = true;
+      promptEvent.prompt();
+    });
+  }
+  if ("serviceWorker" in navigator && window.self === window.top) {
+    navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  initOfflinePwa();
   initInvariaNote();
 });

@@ -188,6 +188,129 @@ def build_web_bundle(
         content = src_asset.read_text(encoding="utf-8")
         _write_lf_text(target_dir / asset_name, content)
 
+    icons_dir = web_src_dir / "icons"
+    for icon_name in ("icon.svg", "icon-192.png", "icon-512.png", "apple-touch-icon.png"):
+        src_icon = icons_dir / icon_name
+        if not src_icon.is_file():
+            raise FileNotFoundError(f"Missing required PWA icon asset: {src_icon}")
+        if icon_name.endswith(".svg"):
+            _write_lf_text(target_dir / icon_name, src_icon.read_text(encoding="utf-8"))
+        else:
+            (target_dir / icon_name).write_bytes(src_icon.read_bytes())
+
+    _write_lf_json(
+        target_dir / "manifest.webmanifest",
+        {
+            "name": "Invaria: Numerical & Physical Checks",
+            "short_name": "Invaria",
+            "description": (
+                "Fifteen Python and NumPy checks for silent numerical, physical, "
+                "and statistical failures when aggregate metrics pass."
+            ),
+            "start_url": "./",
+            "scope": "./",
+            "display": "standalone",
+            "background_color": "#faf8f5",
+            "theme_color": "#faf8f5",
+            "icons": [
+                {"src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
+                {
+                    "src": "./icon-192.png",
+                    "sizes": "192x192",
+                    "type": "image/png",
+                    "purpose": "any",
+                },
+                {
+                    "src": "./icon-512.png",
+                    "sizes": "512x512",
+                    "type": "image/png",
+                    "purpose": "any",
+                },
+            ],
+        },
+    )
+
+    precache_urls = [
+        "./",
+        "./index.html",
+        "./styles.css",
+        "./app.js",
+        "./catalog.json",
+        "./wheel-manifest.json",
+        f"./{wheel_rel}",
+        "./manifest.webmanifest",
+        "./icon.svg",
+        "./icon-192.png",
+        "./icon-512.png",
+        "./apple-touch-icon.png",
+    ]
+    sw_lines = [
+        f'const CACHE_NAME = "invaria-v{__version__}";',
+        f"const PRECACHE_URLS = {json.dumps(precache_urls, indent=2)};",
+        "",
+        'self.addEventListener("install", (event) => {',
+        "  event.waitUntil(",
+        "    caches",
+        "      .open(CACHE_NAME)",
+        "      .then((cache) => cache.addAll(PRECACHE_URLS))",
+        "      .then(() => self.skipWaiting()),",
+        "  );",
+        "});",
+        "",
+        'self.addEventListener("activate", (event) => {',
+        "  event.waitUntil(",
+        "    caches",
+        "      .keys()",
+        "      .then((keys) =>",
+        "        Promise.all(",
+        '          keys.filter((k) => k.startsWith("invaria-") && k !== CACHE_NAME)',
+        "            .map((k) => caches.delete(k)),",
+        "        ),",
+        "      )",
+        "      .then(() => self.clients.claim()),",
+        "  );",
+        "});",
+        "",
+        'self.addEventListener("fetch", (event) => {',
+        "  const req = event.request;",
+        '  if (req.method !== "GET") {',
+        "    return;",
+        "  }",
+        "  const url = new URL(req.url);",
+        "  if (url.origin !== self.location.origin) {",
+        "    return;",
+        "  }",
+        '  if (req.mode === "navigate") {',
+        "    event.respondWith(",
+        "      fetch(req)",
+        "        .then((res) => {",
+        "          const copy = res.clone();",
+        '          void caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy));',
+        "          return res;",
+        "        })",
+        '        .catch(() => caches.match("./index.html")',
+        '          .then((hit) => hit || caches.match("./"))),',
+        "    );",
+        "    return;",
+        "  }",
+        "  event.respondWith(",
+        "    caches.match(req).then((cached) => {",
+        "      const network = fetch(req)",
+        "        .then((res) => {",
+        "          if (res.ok) {",
+        "            const copy = res.clone();",
+        "            void caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));",
+        "          }",
+        "          return res;",
+        "        })",
+        "        .catch(() => cached);",
+        "      return cached || network;",
+        "    }),",
+        "  );",
+        "});",
+    ]
+    _write_lf_text(target_dir / "sw.js", "\n".join(sw_lines) + "\n")
+
     _write_lf_text(target_dir / ".nojekyll", "")
     return target_dir
 
