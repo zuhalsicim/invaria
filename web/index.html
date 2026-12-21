@@ -80,7 +80,7 @@
         href="https://github.com/zuhalsicim/invaria/releases"
         target="_blank"
         rel="noopener noreferrer"
-      >Release v1.1.0 (Python Wheel)</a>
+      >Release v1.1.1 (Python Wheel)</a>
       <a
         class="link-pill"
         href="https://doi.org/10.5281/zenodo.24952062"
@@ -143,6 +143,13 @@
             <div class="toolbar toolbar-between snippet-bar">
               <span class="field-label">Python call (<code>invaria.check</code>)</span>
               <div class="toolbar toolbar-inline">
+                <a
+                  id="btnOpenVericoreSingle"
+                  class="btn-link btn-small"
+                  href="https://zuhalsicimkaradavut.com/vericore/#domain=cps"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Verify proof in VeriCore</a>
                 <a
                   id="btnOpenPhysdeckSingle"
                   class="btn-link btn-small"
@@ -368,14 +375,14 @@
       <div class="quickstart-grid">
         <article class="code-card">
           <div class="code-card-head">
-            <h3>Install Python wheel (v1.1.0)</h3>
+            <h3>Install Python wheel (v1.1.1)</h3>
             <button
               type="button"
               class="btn btn-small qs-copy-btn"
               data-copy-target="qsInstallCode"
             >Copy</button>
           </div>
-          <pre class="code-pre"><code id="qsInstallCode">pip install https://github.com/zuhalsicim/invaria/releases/download/v1.1.0/invaria-1.1.0-py3-none-any.whl</code></pre>
+          <pre class="code-pre"><code id="qsInstallCode">pip install https://github.com/zuhalsicim/invaria/releases/download/v1.1.1/invaria-1.1.1-py3-none-any.whl</code></pre>
         </article>
 
         <article class="code-card">
@@ -417,7 +424,7 @@ invaria run invaria.toml --format sarif --output invaria.sarif</code></pre>
             >Copy</button>
           </div>
           <pre class="code-pre"><code id="qsActionCode">- name: Run Invaria checks
-  uses: zuhalsicim/invaria@v1.1.0
+  uses: zuhalsicim/invaria@v1.1.1
   with:
     manifest: examples/invaria.toml
     format: sarif
@@ -427,7 +434,7 @@ invaria run invaria.toml --format sarif --output invaria.sarif</code></pre>
     </section>
 
     <footer>
-      <span>Invaria v1.1.0 &middot; MIT License &middot; Zuhal Karadavut</span>
+      <span>Invaria v1.1.1 &middot; MIT License &middot; Zuhal Karadavut</span>
       <span>
         <a
           href="https://zuhalsicimkaradavut.com/"

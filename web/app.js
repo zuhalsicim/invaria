@@ -133,6 +133,45 @@ print(leak_gate.verdict.value, cert.emit_lean4()[:160])`,
 };
 
 const PHYSDECK_BASE_URL = "https://zuhalsicimkaradavut.com/physdeck/";
+const VERICORE_BASE_URL = "https://zuhalsicimkaradavut.com/vericore/";
+
+const GATE_TO_VERICORE_DOMAIN = {
+  "precision.float32_stagnation": "storage",
+  "precision.krylov_defect": "gpu_alloc",
+  "precision.quantization_collapse": "prob",
+  "precision.reduction_determinism": "automata",
+  "physics.thermal_conservation": "cps",
+  "physics.jbeam_2000hz_stability": "cps",
+  "physics.degradation_window_drift": "storage",
+  "physics.symplectic_energy": "cps",
+  "geometry.manifold_watertight": "cps",
+  "geometry.oriented_aabb_clearance": "cps",
+  "optics.nyquist_propagation": "prob",
+  "quantum.cptp_trace_positivity": "circuit",
+  "bio.structure_stereochemistry": "automata",
+  "bio.e3_equivariance": "cps",
+  "bio.morozov_tomography": "prob",
+  "stats.paired_release_gate": "prob",
+  "stats.judge_cluster_audit": "prob",
+  "stats.Frechet_prob_bounds": "prob",
+  "stats.split_leakage": "sql",
+  "safety.python_sandbox_diff": "ifc",
+  "safety.tenant_log_isolation": "sql",
+  "safety.clinical_phi_scan": "ifc",
+};
+
+function resolveGateFromUrlHash(gatesMap) {
+  const raw = (window.location.hash || "").replace(/^#/, "");
+  if (raw === "") {
+    return null;
+  }
+  const params = new URLSearchParams(raw);
+  const cand = (params.get("gate") || raw).trim();
+  if (gatesMap[cand] !== undefined) {
+    return cand;
+  }
+  return null;
+}
 
 function encodeUtf8Base64Url(text) {
   const bytes = new TextEncoder().encode(text);
@@ -200,7 +239,7 @@ function buildFallbackPhysdeckPermalink(reportObj) {
   const tracePayload = {
     schema: "physdeck.trace.v1",
     source: "invaria",
-    version: "1.1.0",
+    version: "1.1.1",
     title: isSuite
       ? `Invaria Suite: ${gateName} (${verdict})`
       : `Invaria Check: ${gateName} (${verdict})`,
@@ -392,6 +431,11 @@ function renderSingleGateResult(report, engineLabel, explicitPermalink) {
   const linkEl = document.getElementById("btnOpenPhysdeckSingle");
   if (linkEl !== null) {
     linkEl.href = explicitPermalink || buildFallbackPhysdeckPermalink(report);
+  }
+  const vcEl = document.getElementById("btnOpenVericoreSingle");
+  if (vcEl !== null && report && report.gate_name) {
+    const dom = GATE_TO_VERICORE_DOMAIN[report.gate_name] || "cps";
+    vcEl.href = `${VERICORE_BASE_URL}#domain=${dom}`;
   }
   const box = document.getElementById("pgResult");
   const verdictSafe = escapeHtml(report.verdict);
@@ -626,7 +670,7 @@ async function bootPyodideKernel(wheelManifest) {
       pyodide.loadPackage(["numpy", "pydantic", "pyyaml", "sqlite3", "micropip"]),
     ]);
 
-    const wheelFilename = wheelManifest.wheel.split("/").pop() || "invaria-1.1.0-py3-none-any.whl";
+    const wheelFilename = wheelManifest.wheel.split("/").pop() || "invaria-1.1.1-py3-none-any.whl";
     const emfsWheelPath = `/tmp/${wheelFilename}`;
     pyodide.FS.writeFile(emfsWheelPath, new Uint8Array(wheelBuf));
 
@@ -995,7 +1039,7 @@ async function initInvariaNote() {
     const catalog = await catalogRes.json();
     const wheelManifest = wheelRes.ok
       ? await wheelRes.json()
-      : { wheel: "wheels/invaria-1.1.0-py3-none-any.whl", version: "1.1.0" };
+      : { wheel: "wheels/invaria-1.1.1-py3-none-any.whl", version: "1.1.1" };
 
     state.catalog = catalog;
     state.gatesByName = {};
@@ -1005,8 +1049,18 @@ async function initInvariaNote() {
 
     populateGateSelector(catalog.gates || []);
     if (catalog.gates && catalog.gates.length > 0) {
-      selectGatePreset(catalog.gates[0].name, "passing");
+      const hashGate = resolveGateFromUrlHash(state.gatesByName);
+      const initialGate = hashGate || catalog.gates[0].name;
+      document.getElementById("pgGateSelect").value = initialGate;
+      selectGatePreset(initialGate, "passing");
     }
+    window.addEventListener("hashchange", () => {
+      const nextGate = resolveGateFromUrlHash(state.gatesByName);
+      if (nextGate !== null) {
+        document.getElementById("pgGateSelect").value = nextGate;
+        selectGatePreset(nextGate, "passing");
+      }
+    });
 
     document.getElementById("tomlEditor").value = catalog.starter_toml || "";
 

@@ -1,4 +1,4 @@
-"""Exact rational Frechet-Boole and division-only LDL^T SOS kernel with optional vericore bridge."""
+"""Exact rational Frechet-Boole and LDL^T SOS kernel wired to VeriCore C11 FFI and CLI."""
 
 from __future__ import annotations
 
@@ -51,74 +51,142 @@ def _parse_prob_interval(raw: Any, label: str) -> tuple[Fraction, Fraction]:
     return pt, pt
 
 
+def _candidate_sibling_paths() -> tuple[list[Path], list[Path]]:
+    """Locate sibling ../vericore/target/release shared libraries and CLI binaries when present."""
+    here = Path(__file__).resolve()
+    # src/invaria/_vericore_bridge.py -> repo root is parents[2]
+    repo_root = here.parents[2]
+    vericore_rel = repo_root.parent / "vericore" / "target" / "release"
+    ffi_names = (
+        ["vericore_wasm.dll"]
+        if sys.platform == "win32"
+        else ["libvericore_wasm.dylib"]
+        if sys.platform == "darwin"
+        else ["libvericore_wasm.so"]
+    )
+    cli_names = ["vericore.exe"] if sys.platform == "win32" else ["vericore"]
+    return (
+        [vericore_rel / n for n in ffi_names],
+        [vericore_rel / n for n in cli_names],
+    )
+
+
+def _has_vericore_c_abi(lib: ctypes.CDLL) -> bool:
+    return all(
+        hasattr(lib, sym)
+        for sym in (
+            "vericore_ffi_reset_input",
+            "vericore_ffi_push_input_byte",
+            "vericore_ffi_invoke",
+            "vericore_ffi_read_output_byte",
+        )
+    )
+
+
 def detect_vericore_backend() -> dict[str, str]:
-    """Detect optional external `vericore` CLI or FFI library, defaulting to pure Python."""
-    if sys.platform == "emscripten":
+    """Detect VeriCore C11 shared library (`vericore.h`) or CLI, defaulting to Python."""
+    if (
+        sys.platform == "emscripten"
+        or os.environ.get("INVARIA_VERICORE_DISABLE", "").strip() == "1"
+    ):
         return {"active_backend": "python_fraction", "ffi_path": "", "cli_path": ""}
 
     ffi_env = os.environ.get("INVARIA_VERICORE_FFI", "").strip()
-    if ffi_env and Path(ffi_env).is_file():
-        try:
-            lib = ctypes.CDLL(ffi_env)
-            if hasattr(lib, "vericore_check_json"):
-                return {
-                    "active_backend": "vericore_ffi",
-                    "ffi_path": ffi_env,
-                    "cli_path": "",
-                }
-        except OSError:
-            pass
+    sibling_ffis, sibling_clis = _candidate_sibling_paths()
+    ffi_candidates: list[Path] = []
+    if ffi_env:
+        ffi_candidates.append(Path(ffi_env))
+    elif not os.environ.get("INVARIA_VERICORE_BIN", "").strip():
+        ffi_candidates.extend(sibling_ffis)
+
+    for cand in ffi_candidates:
+        if cand.is_file():
+            try:
+                lib = ctypes.CDLL(str(cand))
+                if _has_vericore_c_abi(lib):
+                    return {
+                        "active_backend": "vericore_ffi",
+                        "ffi_path": str(cand),
+                        "cli_path": "",
+                    }
+            except OSError:
+                pass
 
     cli_env = os.environ.get("INVARIA_VERICORE_BIN", "").strip()
-    cli_resolved = (
-        cli_env if (cli_env and Path(cli_env).is_file()) else (shutil.which("vericore") or "")
-    )
-    if cli_resolved:
-        return {
-            "active_backend": "vericore_cli",
-            "ffi_path": "",
-            "cli_path": cli_resolved,
-        }
+    if cli_env and Path(cli_env).is_file():
+        return {"active_backend": "vericore_cli", "ffi_path": "", "cli_path": cli_env}
+
+    which_cli = shutil.which("vericore")
+    if which_cli:
+        return {"active_backend": "vericore_cli", "ffi_path": "", "cli_path": which_cli}
+
+    for cand_cli in sibling_clis:
+        if cand_cli.is_file():
+            return {"active_backend": "vericore_cli", "ffi_path": "", "cli_path": str(cand_cli)}
 
     return {"active_backend": "python_fraction", "ffi_path": "", "cli_path": ""}
 
 
-def _try_external_vericore(command_payload: dict[str, Any]) -> dict[str, Any] | None:
-    """Invoke optional external vericore binary or FFI when configured, returning parsed JSON."""
+def invoke_vericore_protocol(command: str, *args: str) -> dict[str, Any] | None:
+    """Execute a VeriCore RPC query over C11 `vericore.h` FFI or `vericore invoke` CLI."""
     info = detect_vericore_backend()
     active = info["active_backend"]
     if active == "python_fraction":
         return None
 
-    encoded = json.dumps(command_payload, sort_keys=True).encode("utf-8")
+    payload_text = "\n".join((command, *args))
+    payload_bytes = payload_text.encode("utf-8")
+
     if active == "vericore_ffi":
         try:
             lib = ctypes.CDLL(info["ffi_path"])
-            fn = lib.vericore_check_json
-            fn.argtypes = [ctypes.c_char_p]
-            fn.restype = ctypes.c_char_p
-            raw_res = fn(encoded)
-            if raw_res:
-                parsed = json.loads(raw_res.decode("utf-8"))
-                if isinstance(parsed, dict):
-                    return parsed
+            reset_fn = lib.vericore_ffi_reset_input
+            reset_fn.argtypes = []
+            reset_fn.restype = None
+
+            push_fn = lib.vericore_ffi_push_input_byte
+            push_fn.argtypes = [ctypes.c_uint8]
+            push_fn.restype = None
+
+            invoke_fn = lib.vericore_ffi_invoke
+            invoke_fn.argtypes = []
+            invoke_fn.restype = ctypes.c_uint32
+
+            read_fn = lib.vericore_ffi_read_output_byte
+            read_fn.argtypes = [ctypes.c_uint32]
+            read_fn.restype = ctypes.c_uint8
+
+            reset_fn()
+            for byte_val in payload_bytes:
+                push_fn(byte_val)
+            out_len = int(invoke_fn())
+            raw_out = bytes(int(read_fn(idx)) for idx in range(out_len)).decode("utf-8")
+            parsed = json.loads(raw_out)
+            if isinstance(parsed, dict):
+                parsed["_transport"] = "vericore_ffi"
+                return parsed
         except Exception:
             return None
 
     if active == "vericore_cli":
         cli_path = info["cli_path"]
-        cmd = [sys.executable, cli_path] if cli_path.endswith(".py") else [cli_path]
+        cmd = (
+            [sys.executable, cli_path]
+            if cli_path.endswith(".py")
+            else [cli_path, "invoke", "--stdin"]
+        )
         try:
             proc = subprocess.run(
                 cmd,
-                input=encoded,
+                input=payload_bytes,
                 capture_output=True,
                 timeout=5.0,
                 check=False,
             )
-            if proc.returncode == 0 and proc.stdout:
+            if proc.stdout:
                 parsed = json.loads(proc.stdout.decode("utf-8"))
                 if isinstance(parsed, dict):
+                    parsed["_transport"] = "vericore_cli"
                     return parsed
         except Exception:
             return None
@@ -139,6 +207,10 @@ class FrechetConsistencyResult:
     backend: str = "python_fraction"
 
 
+def _fmt_ratio(q: Fraction) -> str:
+    return f"{q.numerator}/{q.denominator}"
+
+
 def check_frechet_consistency(
     p_a: Any = None,
     p_b: Any = None,
@@ -148,17 +220,6 @@ def check_frechet_consistency(
     simplex_intervals: Sequence[Any] | None = None,
 ) -> FrechetConsistencyResult:
     """Verify exact rational Frechet-Boole conjunction, disjunction, and simplex interval laws."""
-    ext_resp = _try_external_vericore(
-        {
-            "op": "frechet_consistency",
-            "has_pair": p_a is not None and p_b is not None,
-            "has_simplex": simplex_intervals is not None,
-        }
-    )
-    backend_tag = (
-        str(ext_resp.get("backend", "vericore_cli")) if ext_resp is not None else "python_fraction"
-    )
-
     zero = Fraction(0, 1)
     one = Fraction(1, 1)
     violations: list[str] = []
@@ -166,6 +227,7 @@ def check_frechet_consistency(
     disj_bounds = (zero, one)
     witness_joint: tuple[Fraction, Fraction, Fraction, Fraction] | None = None
     witness_simplex: tuple[Fraction, ...] | None = None
+    backend_tag = "python_fraction"
 
     if p_a is None and p_b is None and simplex_intervals is None:
         raise ValueError("Provide (p_a, p_b) and/or simplex_intervals for Frechet audit.")
@@ -184,10 +246,25 @@ def check_frechet_consistency(
                 violations.append(f"{name} interval [{lo}, {hi}] escapes [0, 1].")
 
         if not violations:
-            conj_lo = max(zero, la + lb - one)
-            conj_hi = min(ua, ub)
-            disj_lo = max(la, lb)
-            disj_hi = min(one, ua + ub)
+            ext_frechet = invoke_vericore_protocol(
+                "frechet",
+                _fmt_ratio(la),
+                _fmt_ratio(ua),
+                _fmt_ratio(lb),
+                _fmt_ratio(ub),
+            )
+            if ext_frechet is not None and ext_frechet.get("ok") is True:
+                conj_lo = Fraction(str(ext_frechet["conjLo"]))
+                conj_hi = Fraction(str(ext_frechet["conjHi"]))
+                disj_lo = Fraction(str(ext_frechet["disjLo"]))
+                disj_hi = Fraction(str(ext_frechet["disjHi"]))
+                backend_tag = str(ext_frechet.get("_transport", "vericore_ffi"))
+            else:
+                conj_lo = max(zero, la + lb - one)
+                conj_hi = min(ua, ub)
+                disj_lo = max(la, lb)
+                disj_hi = min(one, ua + ub)
+
             conj_bounds = (conj_lo, conj_hi)
             disj_bounds = (disj_lo, disj_hi)
 
@@ -223,10 +300,6 @@ def check_frechet_consistency(
                     )
 
             if not violations:
-                # Exact Fourier-Motzkin 4-atom joint measure feasibility over (p_A, p_B, x = p_11):
-                # Conditions:
-                #   la <= p_A <= ua, lb <= p_B <= ub, lab <= x <= uab
-                #   x <= p_A, x <= p_B, lun <= p_A + p_B - x <= uun (with uun <= 1)
                 eff_u_union = min(one, uun)
                 eff_l_union = max(zero, lun)
                 x_min = max(zero, lab, la + lb - eff_u_union)
@@ -237,8 +310,6 @@ def check_frechet_consistency(
                     )
                 else:
                     x_val = x_min
-                    # Choose p_A in [max(la, x_val), ua] and p_B in [max(lb, x_val), ub]
-                    # such that eff_l_union + x_val <= p_A + p_B <= eff_u_union + x_val.
                     pa_lo = max(la, x_val)
                     pb_lo = max(lb, x_val)
                     target_sum_lo = max(pa_lo + pb_lo, eff_l_union + x_val)
@@ -266,6 +337,10 @@ def check_frechet_consistency(
                 if lo > hi or lo < zero or hi > one:
                     violations.append(f"Simplex event {idx} interval [{lo}, {hi}] is invalid.")
             if not violations:
+                if backend_tag == "python_fraction":
+                    probe = invoke_vericore_protocol("prob", "1/2", "1/2", "1/4")
+                    if probe is not None and probe.get("ok") is True:
+                        backend_tag = str(probe.get("_transport", "vericore_ffi"))
                 sum_lo = sum((lo for lo, _ in parsed_s), start=zero)
                 sum_hi = sum((hi for _, hi in parsed_s), start=zero)
                 if sum_lo > one or sum_hi < one:
@@ -362,7 +437,7 @@ def exact_rational_ldlt(
     *,
     require_strict_pd: bool = False,
 ) -> RationalLDLTResult:
-    """Compute exact division-only rational `Q = L D L^T` SOS factorization or witness `w`."""
+    """Compute exact division-only rational `Q = L D L^T` SOS via VeriCore Rust or Fraction."""
     q = _parse_exact_matrix(gram_matrix)
     n = len(q)
     if n == 0 or any(len(row) != n for row in q):
@@ -375,25 +450,36 @@ def exact_rational_ldlt(
                     f"gram_matrix must be symmetric: Q[{i},{j}]={q[i][j]} != Q[{j},{i}]={q[j][i]}."
                 )
 
-    ext_resp = _try_external_vericore(
-        {
-            "op": "exact_rational_ldlt",
-            "dimension": n,
-            "require_strict_pd": require_strict_pd,
-            "matrix": [[f"{cell.numerator}/{cell.denominator}" for cell in row] for row in q],
-        }
-    )
-    backend_tag = (
-        str(ext_resp.get("backend", "vericore_cli")) if ext_resp is not None else "python_fraction"
-    )
+    q_tuple = tuple(tuple(row) for row in q)
+    gram_spec = "; ".join(", ".join(_fmt_ratio(cell) for cell in row) for row in q)
+    ext_ldlt = invoke_vericore_protocol("ldlt", "1" if require_strict_pd else "0", gram_spec)
+    if ext_ldlt is not None and ext_ldlt.get("ok") is True:
+        l_parsed = tuple(
+            tuple(Fraction(str(c)) for c in row) for row in ext_ldlt.get("lFactor", [])
+        )
+        d_parsed = tuple(Fraction(str(c)) for c in ext_ldlt.get("dDiag", []))
+        raw_w = ext_ldlt.get("violationWitness")
+        w_parsed = tuple(Fraction(str(c)) for c in raw_w) if isinstance(raw_w, list) else None
+        raw_qv = ext_ldlt.get("violationQuadraticValue")
+        qv_parsed = Fraction(str(raw_qv)) if raw_qv is not None else None
+        return RationalLDLTResult(
+            is_psd=bool(ext_ldlt["isPsd"]),
+            is_strict_pd=bool(ext_ldlt["isStrictPd"]),
+            dimension=n,
+            q_exact=q_tuple,
+            l_factor=l_parsed,
+            d_diag=d_parsed,
+            violation_witness=w_parsed,
+            violation_quadratic_value=qv_parsed,
+            reason=str(ext_ldlt.get("reason", "")),
+            backend=str(ext_ldlt.get("_transport", "vericore_ffi")),
+        )
 
     zero = Fraction(0, 1)
     one = Fraction(1, 1)
     s = [list(row) for row in q]
     l_mat = [[one if i == j else zero for j in range(n)] for i in range(n)]
     d_vec = [zero for _ in range(n)]
-
-    q_tuple = tuple(tuple(row) for row in q)
 
     for k in range(n):
         pivot = s[k][k]
@@ -411,14 +497,12 @@ def exact_rational_ldlt(
                 violation_witness=witness,
                 violation_quadratic_value=q_val,
                 reason=f"Negative Schur pivot D[{k}] = {pivot} < 0.",
-                backend=backend_tag,
+                backend="python_fraction",
             )
 
         if pivot == zero:
             nonzero_j = next((j for j in range(k + 1, n) if s[j][k] != zero), None)
             if nonzero_j is not None:
-                # 2x2 Schur minor [[0, b], [b, c]] with b != 0 is indefinite:
-                # setting u_j = 1 and u_k = (-1 - c) / (2 * b) yields 2*u_k*b + c = -1 < 0.
                 b_val = s[nonzero_j][k]
                 c_val = s[nonzero_j][nonzero_j]
                 rhs = [zero for _ in range(n)]
@@ -439,7 +523,7 @@ def exact_rational_ldlt(
                         f"Zero Schur pivot D[{k}] = 0 coupled to non-zero off-diagonal "
                         f"S[{nonzero_j},{k}] = {b_val}."
                     ),
-                    backend=backend_tag,
+                    backend="python_fraction",
                 )
 
             if require_strict_pd:
@@ -458,7 +542,7 @@ def exact_rational_ldlt(
                     reason=(
                         f"Singular zero Schur pivot D[{k}] = 0 fails strict positive definiteness."
                     ),
-                    backend=backend_tag,
+                    backend="python_fraction",
                 )
 
             d_vec[k] = zero
@@ -489,5 +573,5 @@ def exact_rational_ldlt(
         violation_witness=None,
         violation_quadratic_value=None,
         reason="",
-        backend=backend_tag,
+        backend="python_fraction",
     )

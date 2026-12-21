@@ -494,7 +494,7 @@ def test_physdeck_trace_and_permalink_on_gate_report_suite_report_and_coupled_cl
     assert b"\r\n" not in gate_trace_file.read_bytes()
     assert gate_trace["schema"] == "physdeck.trace.v1"
     assert gate_trace["source"] == "invaria"
-    assert gate_trace["version"] == "1.1.0"
+    assert gate_trace["version"] == "1.1.1"
     assert gate_trace["verdict"] == "FAIL"
     assert len(gate_trace["frames"]) >= 1
     assert set(gate_trace["frames"][0].keys()) >= {"step", "label", "values", "reference", "defect"}
@@ -508,7 +508,7 @@ def test_physdeck_trace_and_permalink_on_gate_report_suite_report_and_coupled_cl
     suite_trace_file = tmp_path / "coupled_suite_trace.json"
     suite_trace = coupled_suite.to_physdeck_trace(suite_trace_file)
     assert suite_trace["schema"] == "physdeck.trace.v1"
-    assert suite_trace["version"] == "1.1.0"
+    assert suite_trace["version"] == "1.1.1"
     assert len(suite_trace["frames"]) == len(coupled_suite.gates)
     suite_link = coupled_suite.to_physdeck_permalink()
     assert _decode_permalink_trace(suite_link)["verdict"] == "PASS"

@@ -38,7 +38,7 @@ def test_pyproject_dependabot_devcontainer_and_workflows_v1_hygiene() -> None:
     pyproject = tomllib.loads(pyproject_raw.decode("utf-8"))
 
     proj = pyproject["project"]
-    assert proj["version"] == "1.1.0"
+    assert proj["version"] == "1.1.1"
     assert "control plane" not in proj["description"].lower()
     assert proj["urls"]["Homepage"] == "https://zuhalsicimkaradavut.com/invaria/"
     deps = set(proj["dependencies"])
@@ -97,7 +97,7 @@ def test_build_web_bundle_generates_wheel_catalog_and_clean_assets(tmp_path: Pat
     build_web = _load_build_web_module()
     dist_dir = build_web.build_web_bundle(repo_root=REPO_ROOT, out_dir=tmp_path / "web_dist")
 
-    wheel_file = dist_dir / "wheels" / "invaria-1.1.0-py3-none-any.whl"
+    wheel_file = dist_dir / "wheels" / "invaria-1.1.1-py3-none-any.whl"
     assert wheel_file.is_file()
     assert (dist_dir / "manifest.webmanifest").is_file()
     assert (dist_dir / "sw.js").is_file()
@@ -111,12 +111,12 @@ def test_build_web_bundle_generates_wheel_catalog_and_clean_assets(tmp_path: Pat
 
     manifest = json.loads((dist_dir / "wheel-manifest.json").read_text(encoding="utf-8"))
     assert manifest == {
-        "wheel": "wheels/invaria-1.1.0-py3-none-any.whl",
-        "version": "1.1.0",
+        "wheel": "wheels/invaria-1.1.1-py3-none-any.whl",
+        "version": "1.1.1",
     }
 
     catalog = json.loads((dist_dir / "catalog.json").read_text(encoding="utf-8"))
-    assert catalog["version"] == "1.1.0"
+    assert catalog["version"] == "1.1.1"
     assert catalog["gate_count"] == 22
     assert len(catalog["gates"]) == 22
 

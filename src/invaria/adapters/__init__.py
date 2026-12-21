@@ -9,6 +9,7 @@ from invaria.adapters import (
     inspect_ai,
     pymc,
     tesseract,
+    vericore,
     verifiers,
 )
 from invaria.adapters.astera import (
@@ -38,6 +39,11 @@ from invaria.adapters.tesseract import (
     TesseractStageProtocol,
     audit_tesseract_pipeline,
 )
+from invaria.adapters.vericore import (
+    audit_gpu_suballoc,
+    invoke_vericore_domain,
+    run_vericore_pipeline,
+)
 from invaria.adapters.verifiers import (
     audit_arc_replay,
     compute_arc_frame_hash,
@@ -52,6 +58,7 @@ __all__ = [
     "audit_arc_replay",
     "audit_bio_design_batch",
     "audit_eval_pair",
+    "audit_gpu_suballoc",
     "audit_inference_data",
     "audit_lean_submission",
     "audit_prover_witness",
@@ -69,9 +76,12 @@ __all__ = [
     "fp_witness",
     "genesis",
     "inspect_ai",
+    "invoke_vericore_domain",
     "log_to_trackio",
     "make_finite_reward",
     "pymc",
+    "run_vericore_pipeline",
     "tesseract",
+    "vericore",
     "verifiers",
 ]

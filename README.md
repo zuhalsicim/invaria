@@ -4,7 +4,7 @@ Invaria is a Python and NumPy package of 22 deterministic checks across 6 domain
 
 - Interactive note (runs CPython 3.12 and NumPy in WebAssembly): https://zuhalsicimkaradavut.com/invaria/
 - Hugging Face Space mirror: https://huggingface.co/spaces/ZuhalSicim/invaria
-- Python wheel (`v1.1.0` on GitHub Releases): https://github.com/zuhalsicim/invaria/releases/tag/v1.1.0
+- Python wheel (`v1.1.1` on GitHub Releases): https://github.com/zuhalsicim/invaria/releases/tag/v1.1.1
 - Companion Zenodo note: https://doi.org/10.5281/zenodo.24952062
 
 ## Try in 10 seconds
@@ -12,7 +12,7 @@ Invaria is a Python and NumPy package of 22 deterministic checks across 6 domain
 1. **Zero install in your browser:** open https://zuhalsicimkaradavut.com/invaria/ to run all 22 checks in CPython 3.12 WebAssembly and inspect failure traces visually in PhysDeck (`#trace=`).
 2. **One-line pure-Python wheel (`numpy`, `pydantic`, `PyYAML` only):**
    ```bash
-   pip install https://github.com/zuhalsicim/invaria/releases/download/v1.1.0/invaria-1.1.0-py3-none-any.whl
+   pip install https://github.com/zuhalsicim/invaria/releases/download/v1.1.1/invaria-1.1.1-py3-none-any.whl
    invaria demo --mode coupled
    ```
 3. **Drop into PyTorch, JAX, Warp, PyMC, or Apache Arrow without extra dependencies:**
@@ -62,7 +62,7 @@ Invaria is a Python and NumPy package of 22 deterministic checks across 6 domain
  Core dependencies are strictly limited to `numpy`, `pydantic`, and `PyYAML`. All tensor, tabular, and evaluation framework integrations use `typing.Protocol` duck-typing and zero-copy buffer inspection:
 
 ```bash
-pip install https://github.com/zuhalsicim/invaria/releases/download/v1.1.0/invaria-1.1.0-py3-none-any.whl
+pip install https://github.com/zuhalsicim/invaria/releases/download/v1.1.1/invaria-1.1.1-py3-none-any.whl
 
 # Local editable install with FastAPI, PostgreSQL, and test dependencies
 pip install -e ".[dev,api,postgres]"
@@ -130,7 +130,7 @@ invaria mcp
 
 ```yaml
 - name: Run Invaria checks
-  uses: zuhalsicim/invaria@v1.1.0
+  uses: zuhalsicim/invaria@v1.1.1
   with:
     manifest: examples/invaria.toml
     format: sarif

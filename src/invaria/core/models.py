@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-INVARIA_VERSION = "1.1.0"
+INVARIA_VERSION = "1.1.1"
 
 _DEFAULT_PHYSDECK_URL = "https://zuhalsicimkaradavut.com/physdeck/"
 
