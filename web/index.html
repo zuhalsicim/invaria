@@ -14,7 +14,7 @@
     content="Interactive scientific note and Python package for catching silent numerical, physical, stereochemical, statistical, and SQL or sandbox failures when aggregate metrics pass."
   />
   <meta name="author" content="Zuhal Karadavut" />
-  <title>Invaria: Fifteen Checks for Silent Failures When Aggregate Metrics Pass | Zuhal Karadavut</title>
+  <title>Invaria: Twenty-Two Checks for Silent Failures When Aggregate Metrics Pass | Zuhal Karadavut</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
@@ -54,7 +54,7 @@
     <div class="eyebrow">
       Interactive Note &middot; Numerical, Physical &amp; Statistical Checks in Python
     </div>
-    <h1>Fifteen Checks for Silent Failures When Aggregate Metrics Pass</h1>
+    <h1>Twenty-Two Checks for Silent Failures When Aggregate Metrics Pass</h1>
     <p class="lede">
       A solver or quantized model can pass standard test suites while losing small state updates to
       float32 rounding, breaking heat conservation, inverting amino-acid chirality, or marking a
@@ -80,7 +80,7 @@
         href="https://github.com/zuhalsicim/invaria/releases"
         target="_blank"
         rel="noopener noreferrer"
-      >Release v1.0.3 (Python Wheel)</a>
+      >Release v1.1.0 (Python Wheel)</a>
       <a
         class="link-pill"
         href="https://doi.org/10.5281/zenodo.24952062"
@@ -100,7 +100,7 @@
     <section aria-labelledby="secSingleCheck">
       <h2 id="secSingleCheck">1. Test a single check in Python</h2>
       <p>
-        Choose one of the 15 checks across the five domains, compare a valid input against a silent
+        Choose one of the 22 checks across the six domains, compare a valid input against a silent
         failure case, or edit the JSON parameters before running <code>invaria.check(...)</code> in
         CPython 3.12 and NumPy.
       </p>
@@ -109,7 +109,7 @@
         <div class="split-grid">
           <div class="col">
             <label for="pgGateSelect" class="field-label">
-              Check (15 checks across 5 domains)
+              Check (22 checks across 6 domains)
             </label>
             <select id="pgGateSelect" class="field-select"></select>
 
@@ -142,7 +142,16 @@
 
             <div class="toolbar toolbar-between snippet-bar">
               <span class="field-label">Python call (<code>invaria.check</code>)</span>
-              <button id="btnCopySnippet" class="btn btn-small" type="button">Copy Python</button>
+              <div class="toolbar toolbar-inline">
+                <a
+                  id="btnOpenPhysdeckSingle"
+                  class="btn-link btn-small"
+                  href="https://zuhalsicimkaradavut.com/physdeck/#deck=trace-inspector"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Inspect trace in PhysDeck</a>
+                <button id="btnCopySnippet" class="btn btn-small" type="button">Copy Python</button>
+              </div>
             </div>
             <pre class="code-pre"><code id="pgSnippetCode">import invaria</code></pre>
           </div>
@@ -217,11 +226,21 @@
       <div class="panel">
         <div class="toolbar">
           <button id="btnRunPassingSuite" class="btn primary" type="button">
-            Run 15-check valid baseline
+            Run 22-check valid baseline
           </button>
           <button id="btnRunFailuresSuite" class="btn" type="button">
             Run 5 hidden-bug examples
           </button>
+          <button id="btnRunCoupledSuite" class="btn" type="button">
+            Run coupled PhysDeck loop
+          </button>
+          <a
+            id="btnOpenPhysdeckSuite"
+            class="btn-link"
+            href="https://zuhalsicimkaradavut.com/physdeck/#deck=trace-inspector"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Open suite trace in PhysDeck</a>
           <button id="btnDownloadSarif" class="btn" type="button">Download SARIF 2.1.0</button>
           <button id="btnCopyMarkdown" class="btn" type="button">Copy Markdown</button>
           <span id="suiteToast" class="mono-muted" role="status" aria-live="polite"></span>
@@ -238,7 +257,7 @@
           </div>
           <div class="stat-item">
             <div class="stat-label">Checks &amp; duration</div>
-            <div id="statGatesAndTime" class="stat-value">15 checks</div>
+            <div id="statGatesAndTime" class="stat-value">22 checks</div>
           </div>
           <div class="stat-item">
             <div class="stat-label">SHA-256 log chain</div>
@@ -255,10 +274,10 @@
             </p>
             <div class="toolbar">
               <button id="btnLoadFullToml" class="btn btn-small" type="button">
-                Load 15-check TOML
+                Load 22-check TOML
               </button>
               <button id="btnLoadMinToml" class="btn btn-small" type="button">
-                Load 5-check TOML
+                Load 6-check TOML
               </button>
               <button id="btnRunToml" class="btn primary btn-small" type="button">
                 Run TOML manifest in Python
@@ -276,6 +295,9 @@
           <button type="button" class="btn filter-btn" data-domain="precision">Precision</button>
           <button type="button" class="btn filter-btn" data-domain="physics_sim">
             Physics &amp; Simulation
+          </button>
+          <button type="button" class="btn filter-btn" data-domain="geometry_quantum">
+            Geometry, Optics &amp; Quantum
           </button>
           <button type="button" class="btn filter-btn" data-domain="bio_imaging">
             Biomolecular Geometry
@@ -312,21 +334,48 @@
     <section aria-labelledby="secUsage">
       <h2 id="secUsage">4. Use from Python, CLI, or CI</h2>
       <p>
-        Install the pure-Python wheel from GitHub Releases to run the same checks in local scripts,
-        terminal workflows, or pull-request pipelines.
+        Core dependencies stay strictly limited to <code>numpy</code>, <code>pydantic</code>, and
+        <code>PyYAML</code>. Pass Python Array API tensors, PyTorch GPU tensors, JAX or Warp DLPack
+        buffers, <code>xarray.DataArray</code>, or Apache Arrow PyCapsule columns straight in, or
+        use the zero-dependency duck-typed adapters in <code>invaria.adapters</code>.
       </p>
+
+      <div class="stack-panel">
+        <div class="stack-head">
+          <span class="stack-title">Drop-in adapter recipes</span>
+          <button id="btnCopyStackRecipe" class="btn btn-small" type="button">Copy snippet</button>
+        </div>
+        <div id="stackTabs" class="toolbar" role="tablist" aria-label="Ecosystem stack recipes">
+          <button type="button" class="btn stack-tab active" data-stack="tesseract">
+            Tesseract / JAX
+          </button>
+          <button type="button" class="btn stack-tab" data-stack="warp_genesis">
+            Warp / PyTorch / Genesis
+          </button>
+          <button type="button" class="btn stack-tab" data-stack="pymc">
+            PyMC / ArviZ
+          </button>
+          <button type="button" class="btn stack-tab" data-stack="evals">
+            Inspect AI / lm-eval / RL
+          </button>
+          <button type="button" class="btn stack-tab" data-stack="arrow_vericore">
+            Arrow / Lyapunov + Lean 4
+          </button>
+        </div>
+        <pre class="code-pre"><code id="stackRecipeCode"></code></pre>
+      </div>
 
       <div class="quickstart-grid">
         <article class="code-card">
           <div class="code-card-head">
-            <h3>Install Python wheel (v1.0.3)</h3>
+            <h3>Install Python wheel (v1.1.0)</h3>
             <button
               type="button"
               class="btn btn-small qs-copy-btn"
               data-copy-target="qsInstallCode"
             >Copy</button>
           </div>
-          <pre class="code-pre"><code id="qsInstallCode">pip install https://github.com/zuhalsicim/invaria/releases/download/v1.0.3/invaria-1.0.3-py3-none-any.whl</code></pre>
+          <pre class="code-pre"><code id="qsInstallCode">pip install https://github.com/zuhalsicim/invaria/releases/download/v1.1.0/invaria-1.1.0-py3-none-any.whl</code></pre>
         </article>
 
         <article class="code-card">
@@ -368,7 +417,7 @@ invaria run invaria.toml --format sarif --output invaria.sarif</code></pre>
             >Copy</button>
           </div>
           <pre class="code-pre"><code id="qsActionCode">- name: Run Invaria checks
-  uses: zuhalsicim/invaria@v1.0.3
+  uses: zuhalsicim/invaria@v1.1.0
   with:
     manifest: examples/invaria.toml
     format: sarif
@@ -378,7 +427,7 @@ invaria run invaria.toml --format sarif --output invaria.sarif</code></pre>
     </section>
 
     <footer>
-      <span>Invaria v1.0.3 &middot; MIT License &middot; Zuhal Karadavut</span>
+      <span>Invaria v1.1.0 &middot; MIT License &middot; Zuhal Karadavut</span>
       <span>
         <a
           href="https://zuhalsicimkaradavut.com/"

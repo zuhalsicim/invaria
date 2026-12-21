@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from invaria.core.array_io import as_f64_array
 from invaria.core.models import Finding, GateReport, Severity, Verdict
 from invaria.core.registry import register_gate
 
@@ -32,10 +33,8 @@ def _ensure_sequence_not_scalar_container(raw: Any, field_name: str) -> list[Any
 
 
 def _safe_float_array(raw: Any) -> NDArray[np.float64] | None:
-    if isinstance(raw, (str, bytes, bytearray, dict)):
-        return None
     try:
-        return np.asarray(raw, dtype=np.float64)
+        return as_f64_array(raw)
     except (ValueError, TypeError):
         return None
 
@@ -559,7 +558,7 @@ def gate_structure_stereochemistry(params: dict[str, Any], base_dir: Path) -> Ga
         "Verifies proper SO(3) rotation matrices and SE(3)/E(3) equivariance or invariance "
         "of 3D molecular and medical-imaging model predictions."
     ),
-    source_repos=("mol-equivariant-pipeline", "geo-med-vision"),
+    source_repos=("mol-equivariant-pipeline", "instadeepai/e3j"),
 )
 def gate_e3_equivariance(params: dict[str, Any], base_dir: Path) -> GateReport:
     """Verify proper SO(3) group action and f(R x + t) equivariance/invariance bounds."""
@@ -771,7 +770,7 @@ def gate_e3_equivariance(params: dict[str, Any], base_dir: Path) -> GateReport:
         "Audits tomographic inverse reconstructions against Morozov's discrepancy "
         "principle to detect forward-model underfitting/hallucinations and noise overfitting."
     ),
-    source_repos=("sparse-tomography-lab", "geo-med-vision"),
+    source_repos=("sparse-tomography-lab", "differentiable-optics"),
 )
 def gate_morozov_tomography(params: dict[str, Any], base_dir: Path) -> GateReport:
     """Verify forward-projected sinogram residual ratio against Morozov discrepancy bounds."""

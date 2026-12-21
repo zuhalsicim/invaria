@@ -10,19 +10,26 @@ import pytest
 from invaria.cli import main
 from invaria.storage.ledger import SqliteAuditLedger
 
-EXPECTED_15_GATES: set[str] = {
+EXPECTED_22_GATES: set[str] = {
     "precision.float32_stagnation",
     "precision.krylov_defect",
     "precision.quantization_collapse",
+    "precision.reduction_determinism",
     "physics.thermal_conservation",
     "physics.jbeam_2000hz_stability",
     "physics.degradation_window_drift",
+    "physics.symplectic_energy",
+    "geometry.manifold_watertight",
+    "geometry.oriented_aabb_clearance",
+    "optics.nyquist_propagation",
+    "quantum.cptp_trace_positivity",
     "bio.structure_stereochemistry",
     "bio.e3_equivariance",
     "bio.morozov_tomography",
     "stats.paired_release_gate",
     "stats.judge_cluster_audit",
     "stats.sample_size_power",
+    "stats.split_leakage",
     "safety.python_sandbox_diff",
     "safety.pii_masking_roundtrip",
     "safety.rag_sql_integrity",
@@ -33,12 +40,12 @@ def test_cli_list_gates_json_and_table(capsys: pytest.CaptureFixture[str]) -> No
     rc_json = main(["list-gates", "--format", "json"])
     assert rc_json == 0
     gates_json = json.loads(capsys.readouterr().out)
-    assert {g["name"] for g in gates_json} == EXPECTED_15_GATES
+    assert {g["name"] for g in gates_json} == EXPECTED_22_GATES
 
     rc_table = main(["list-gates", "--format", "table"])
     assert rc_table == 0
     table_out = capsys.readouterr().out
-    for gate_name in EXPECTED_15_GATES:
+    for gate_name in EXPECTED_22_GATES:
         assert gate_name in table_out
 
 

@@ -18,8 +18,8 @@ def test_local_web_ui_health_traceparent_and_gates(tmp_path: Path) -> None:
     home = client.get("/")
     assert home.status_code == 200
     assert "text/html" in home.headers["content-type"]
-    assert "Fifteen Checks for Silent Failures When Aggregate Metrics Pass" in home.text
-    assert "Run 15-check valid baseline" in home.text
+    assert "Twenty-Two Checks for Silent Failures When Aggregate Metrics Pass" in home.text
+    assert "Run 22-check valid baseline" in home.text
     assert "Run 5 hidden-bug examples" in home.text
     assert "Download SARIF 2.1.0" in home.text
     assert "Copy Markdown" in home.text
@@ -36,8 +36,8 @@ def test_local_web_ui_health_traceparent_and_gates(tmp_path: Path) -> None:
     assert health.status_code == 200
     assert health.json() == {
         "status": "ok",
-        "version": "1.0.3",
-        "registered_gates": 15,
+        "version": "1.1.0",
+        "registered_gates": 22,
     }
     assert _TRACEPARENT_PATTERN.fullmatch(health.headers["X-Traceparent"]) is not None
 
@@ -52,7 +52,7 @@ def test_local_web_ui_health_traceparent_and_gates(tmp_path: Path) -> None:
     gates_res = client.get("/v1/gates")
     assert gates_res.status_code == 200
     gates = gates_res.json()
-    assert len(gates) == 15
+    assert len(gates) == 22
     for item in gates:
         assert set(item.keys()) == {"name", "domain", "description", "source_repos"}
 

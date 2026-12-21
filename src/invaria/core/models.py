@@ -1,14 +1,82 @@
-"""Immutable verification models and JSON, Markdown, and SARIF 2.1.0 renderers."""
+"""Immutable verification models and JSON, Markdown, SARIF 2.1.0, and PhysDeckTrace v1 exports."""
 
 from __future__ import annotations
 
+import base64
+import json
+import math
 from datetime import UTC, datetime
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-INVARIA_VERSION = "1.0.3"
+INVARIA_VERSION = "1.1.0"
+
+_DEFAULT_PHYSDECK_URL = "https://zuhalsicimkaradavut.com/physdeck/"
+
+_DOMAIN_DECK_MAP: dict[str, str] = {
+    "precision": "precision-workbench",
+    "physics_sim": "conservation-rollout",
+    "geometry_quantum": "geometry-optics-quantum",
+    "bio_imaging": "biomolecular-geometry",
+    "stats_eval": "statistical-power-deck",
+    "agent_data_safety": "sandbox-sql-parity",
+}
+
+
+def _resolve_target_deck(gate_name: str, domain: str) -> str:
+    prefix = gate_name.split(".", 1)[0]
+    if prefix == "geometry":
+        return "cad-contact-clearance"
+    if prefix == "optics":
+        return "wave-optics-bench"
+    if prefix == "quantum":
+        return "quantum-density-deck"
+    if prefix == "cps":
+        return "cps-lyapunov-phase"
+    return _DOMAIN_DECK_MAP.get(domain, "verification-workbench")
+
+
+def _finite_float_or_zero(value: Any) -> float:
+    if isinstance(value, bool):
+        return 1.0 if value else 0.0
+    if isinstance(value, (int, float)):
+        fval = float(value)
+        return fval if math.isfinite(fval) else 0.0
+    return 0.0
+
+
+def _sanitize_metrics_for_json(
+    metrics: dict[str, float | int | str | bool],
+) -> dict[str, float | int | str | bool]:
+    cleaned: dict[str, float | int | str | bool] = {}
+    for key, val in metrics.items():
+        if isinstance(val, (bool, str, int)):
+            cleaned[key] = val
+        elif isinstance(val, float):
+            cleaned[key] = val if math.isfinite(val) else str(val)
+    return cleaned
+
+
+def _write_physdeck_json(path: Path | str, payload: dict[str, Any]) -> None:
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    rendered = json.dumps(payload, indent=2, sort_keys=False, allow_nan=False) + "\n"
+    target.write_text(rendered, encoding="utf-8", newline="\n")
+
+
+def _encode_physdeck_permalink(trace: dict[str, Any], base_url: str) -> str:
+    compact = json.dumps(
+        trace,
+        separators=(",", ":"),
+        sort_keys=True,
+        allow_nan=False,
+    ).encode("utf-8")
+    b64_token = base64.urlsafe_b64encode(compact).decode("ascii").rstrip("=")
+    cleaned_base = base_url.split("#", 1)[0]
+    return f"{cleaned_base}#trace={b64_token}"
 
 
 class Verdict(StrEnum):
@@ -62,6 +130,69 @@ class GateReport(BaseModel):
     duration_ms: float = 0.0
     resumed_from_checkpoint: bool = False
 
+    def to_physdeck_trace(self, path: Path | str | None = None) -> dict[str, Any]:
+        """Export this gate report as a `physdeck.trace.v1` JSON dictionary."""
+        numeric_vals = [
+            float(val)
+            for val in self.metrics.values()
+            if isinstance(val, (int, float))
+            and not isinstance(val, bool)
+            and math.isfinite(float(val))
+        ][:8]
+        if not numeric_vals:
+            numeric_vals = [1.0 if self.verdict == Verdict.PASS else 0.0]
+
+        frames: list[dict[str, Any]] = []
+        if self.findings:
+            for idx, finding in enumerate(self.findings):
+                m_val = _finite_float_or_zero(finding.measured)
+                t_val = _finite_float_or_zero(finding.threshold)
+                has_both = isinstance(finding.measured, (int, float)) and isinstance(
+                    finding.threshold, (int, float)
+                )
+                defect = (
+                    abs(m_val - t_val) if has_both else (1.0 if self.verdict.is_blocking else 0.0)
+                )
+                frames.append(
+                    {
+                        "step": idx,
+                        "label": finding.code,
+                        "values": [m_val, *numeric_vals[:5]],
+                        "reference": [t_val, *numeric_vals[:5]],
+                        "defect": round(float(defect), 10),
+                    }
+                )
+        else:
+            frames.append(
+                {
+                    "step": 0,
+                    "label": self.gate_name,
+                    "values": list(numeric_vals),
+                    "reference": list(numeric_vals),
+                    "defect": 0.0,
+                }
+            )
+
+        trace: dict[str, Any] = {
+            "schema": "physdeck.trace.v1",
+            "source": "invaria",
+            "version": INVARIA_VERSION,
+            "title": f"{self.gate_name} ({self.verdict.value})",
+            "gateName": self.gate_name,
+            "verdict": self.verdict.value,
+            "summary": self.summary,
+            "targetDeck": _resolve_target_deck(self.gate_name, self.domain),
+            "frames": frames,
+            "metrics": _sanitize_metrics_for_json(self.metrics),
+        }
+        if path is not None:
+            _write_physdeck_json(path, trace)
+        return trace
+
+    def to_physdeck_permalink(self, base_url: str = _DEFAULT_PHYSDECK_URL) -> str:
+        """Build a URL-safe base64 `#trace=<base64url>` PhysDeck permalink without `=` padding."""
+        return _encode_physdeck_permalink(self.to_physdeck_trace(), base_url)
+
 
 class SuiteReport(BaseModel):
     """Aggregated result of running a multi-gate verification manifest."""
@@ -86,6 +217,69 @@ class SuiteReport(BaseModel):
         if Verdict.INSUFFICIENT_POWER in verdicts:
             return Verdict.INSUFFICIENT_POWER
         return Verdict.PASS
+
+    def to_physdeck_trace(self, path: Path | str | None = None) -> dict[str, Any]:
+        """Export this multi-gate suite report as a `physdeck.trace.v1` JSON dictionary."""
+        frames: list[dict[str, Any]] = []
+        target_deck = "multi-domain-suite"
+        for idx, gate in enumerate(self.gates):
+            if target_deck == "multi-domain-suite" and gate.verdict.is_blocking:
+                target_deck = _resolve_target_deck(gate.gate_name, gate.domain)
+            gate_trace = gate.to_physdeck_trace()
+            first_frame = gate_trace["frames"][0]
+            frames.append(
+                {
+                    "step": idx,
+                    "label": gate.gate_name,
+                    "values": first_frame["values"],
+                    "reference": first_frame["reference"],
+                    "defect": float(len(gate.findings))
+                    if gate.verdict.is_blocking and float(first_frame["defect"]) == 0.0
+                    else float(first_frame["defect"]),
+                }
+            )
+        if not frames:
+            frames.append(
+                {
+                    "step": 0,
+                    "label": self.suite_name,
+                    "values": [1.0],
+                    "reference": [1.0],
+                    "defect": 0.0,
+                }
+            )
+
+        blocking_count = sum(1 for g in self.gates if g.verdict.is_blocking)
+        total_findings = sum(len(g.findings) for g in self.gates)
+        trace: dict[str, Any] = {
+            "schema": "physdeck.trace.v1",
+            "source": "invaria",
+            "version": INVARIA_VERSION,
+            "title": f"Invaria Suite: {self.suite_name} ({self.verdict.value})",
+            "gateName": self.suite_name,
+            "verdict": self.verdict.value,
+            "summary": (
+                f"Executed {len(self.gates)} gate(s) with verdict {self.verdict.value} "
+                f"({blocking_count} blocking, {total_findings} finding(s))."
+            ),
+            "targetDeck": target_deck,
+            "frames": frames,
+            "metrics": {
+                "run_id": self.run_id,
+                "tenant_id": self.tenant_id,
+                "gate_count": len(self.gates),
+                "blocking_gates": blocking_count,
+                "total_findings": total_findings,
+                "total_duration_ms": round(float(self.total_duration_ms), 3),
+            },
+        }
+        if path is not None:
+            _write_physdeck_json(path, trace)
+        return trace
+
+    def to_physdeck_permalink(self, base_url: str = _DEFAULT_PHYSDECK_URL) -> str:
+        """Build a URL-safe base64 `#trace=<base64url>` PhysDeck permalink without `=` padding."""
+        return _encode_physdeck_permalink(self.to_physdeck_trace(), base_url)
 
     def to_markdown(self) -> str:
         lines = [

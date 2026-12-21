@@ -10,6 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 from pydantic import BaseModel, ConfigDict
 
+from invaria.core.array_io import as_f64_array
 from invaria.core.models import Finding, GateReport, Severity, Verdict
 from invaria.core.registry import register_gate
 
@@ -20,6 +21,15 @@ def _ensure_sequence_not_scalar_container(raw: Any, field_name: str) -> list[Any
     if isinstance(raw, (str, bytes, bytearray, dict)):
         raise ValueError(f"Parameter '{field_name}' must be a sequence, not {type(raw).__name__}.")
     return list(raw)
+
+
+def _coerce_1d_float_list(raw: Any, field_name: str) -> list[float]:
+    arr = as_f64_array(raw)
+    if arr.ndim != 1:
+        raise ValueError(
+            f"Parameter '{field_name}' must be a 1D array or sequence, got shape {arr.shape}."
+        )
+    return [float(val) for val in arr]
 
 
 def compute_grid_refinement_order(
@@ -240,14 +250,10 @@ def _evaluate_thermal_conservation(
         )
         temps_list = [float(val) for val in default_exact]
     elif raw_sources is None and raw_temps is not None:
-        temps_list = [
-            float(val) for val in _ensure_sequence_not_scalar_container(raw_temps, "temperatures")
-        ]
+        temps_list = _coerce_1d_float_list(raw_temps, "temperatures")
         sources_list = [10.0] * len(temps_list)
     elif raw_temps is None and raw_sources is not None:
-        sources_list = [
-            float(val) for val in _ensure_sequence_not_scalar_container(raw_sources, "source_watts")
-        ]
+        sources_list = _coerce_1d_float_list(raw_sources, "source_watts")
         if any(not math.isfinite(v) for v in sources_list):
             temps_list = [math.nan] * len(sources_list)
         else:
@@ -265,12 +271,8 @@ def _evaluate_thermal_conservation(
             temps_list = [float(val) for val in default_exact]
     else:
         assert raw_temps is not None and raw_sources is not None
-        temps_list = [
-            float(val) for val in _ensure_sequence_not_scalar_container(raw_temps, "temperatures")
-        ]
-        sources_list = [
-            float(val) for val in _ensure_sequence_not_scalar_container(raw_sources, "source_watts")
-        ]
+        temps_list = _coerce_1d_float_list(raw_temps, "temperatures")
+        sources_list = _coerce_1d_float_list(raw_sources, "source_watts")
 
     n_cells = len(temps_list)
     if n_cells == 0 or len(sources_list) != n_cells:
@@ -912,9 +914,8 @@ def check_jbeam_2000hz_stability(params: dict[str, Any], _base_dir: Path) -> Gat
 
     raw_ffb = params.get("ffb_torque_nm")
     if raw_ffb is not None:
-        ffb_seq = _ensure_sequence_not_scalar_container(raw_ffb, "ffb_torque_nm")
         torque_arr: NDArray[np.float64] = np.asarray(
-            [float(val) for val in ffb_seq],
+            _coerce_1d_float_list(raw_ffb, "ffb_torque_nm"),
             dtype=np.float64,
         )
         if not np.all(np.isfinite(torque_arr)) or sample_rate_hz <= 0.0:
@@ -1034,14 +1035,12 @@ def check_degradation_window_drift(params: dict[str, Any], _base_dir: Path) -> G
     cycles_list = (
         [float(idx) for idx in range(60)]
         if raw_cycles is None
-        else [
-            float(val) for val in _ensure_sequence_not_scalar_container(raw_cycles, "cycle_indices")
-        ]
+        else _coerce_1d_float_list(raw_cycles, "cycle_indices")
     )
     caps_list = (
         [2.0 - 0.004 * c for c in cycles_list]
         if raw_caps is None
-        else [float(val) for val in _ensure_sequence_not_scalar_container(raw_caps, "capacities")]
+        else _coerce_1d_float_list(raw_caps, "capacities")
     )
 
     eol_threshold = float(params.get("eol_threshold", 1.4))
@@ -1318,4 +1317,161 @@ def check_degradation_window_drift(params: dict[str, Any], _base_dir: Path) -> G
         ),
         metrics=metrics,
         findings=(),
+    )
+
+
+def _default_symplectic_energies() -> list[float]:
+    return [float(1.0 + 0.002 * math.sin(0.5 * idx)) for idx in range(64)]
+
+
+@register_gate(
+    name="physics.symplectic_energy",
+    domain=DOMAIN,
+    description=(
+        "Separates bounded symplectic shadow-Hamiltonian energy oscillation from "
+        "secular Hamiltonian energy injection or dissipation across long rollouts."
+    ),
+    source_repos=("Genesis-World", "PhiFlow", "diffrax"),
+)
+def check_symplectic_energy(params: dict[str, Any], _base_dir: Path) -> GateReport:
+    """Audit Hamiltonian energy trace for secular linear drift slope and relative excursion."""
+    gate_name = "physics.symplectic_energy"
+    raw_energies = params.get("energies")
+    dt = float(params.get("dt", 0.01))
+    max_rel_drift = float(params.get("max_rel_drift", 0.02))
+    max_secular_slope_per_step = float(params.get("max_secular_slope_per_step", 1.0e-4))
+
+    energies_list = (
+        _default_symplectic_energies()
+        if raw_energies is None
+        else _coerce_1d_float_list(raw_energies, "energies")
+    )
+
+    if (
+        not math.isfinite(dt)
+        or dt <= 0.0
+        or not math.isfinite(max_rel_drift)
+        or max_rel_drift < 0.0
+        or not math.isfinite(max_secular_slope_per_step)
+        or max_secular_slope_per_step < 0.0
+        or any(not math.isfinite(val) for val in energies_list)
+    ):
+        finding = Finding(
+            code="SYMPLECTIC_INVALID_PARAMETERS",
+            severity=Severity.ERROR,
+            message="Hamiltonian energies and thresholds must be finite with dt > 0.",
+            subject="energies",
+            remediation="Pass finite rollout energies, dt > 0, and non-negative drift limits.",
+        )
+        return GateReport(
+            gate_name=gate_name,
+            domain=DOMAIN,
+            verdict=Verdict.FAIL,
+            summary="Non-finite Hamiltonian energy trace or invalid timestep/thresholds.",
+            metrics={"num_steps": len(energies_list)},
+            findings=(finding,),
+        )
+
+    n_steps = len(energies_list)
+    if n_steps < 4:
+        finding = Finding(
+            code="SYMPLECTIC_SHORT_TRACE",
+            severity=Severity.WARNING,
+            message=(
+                f"Need at least 4 rollout energy steps to separate secular slope (got {n_steps})."
+            ),
+            subject="energies",
+            measured=n_steps,
+            threshold=4,
+            remediation="Record >= 4 Hamiltonian energy samples along the trajectory.",
+        )
+        return GateReport(
+            gate_name=gate_name,
+            domain=DOMAIN,
+            verdict=Verdict.INSUFFICIENT_POWER,
+            summary=(
+                f"Rollout trace length {n_steps} is too short to estimate secular energy slope."
+            ),
+            metrics={"num_steps": n_steps, "dt": dt},
+            findings=(finding,),
+        )
+
+    e_arr = np.asarray(energies_list, dtype=np.float64)
+    e0 = float(e_arr[0])
+    e_final = float(e_arr[-1])
+    energy_scale = max(abs(e0), float(np.sqrt(np.mean(e_arr * e_arr))), 1.0e-12)
+
+    step_idx = np.arange(n_steps, dtype=np.float64)
+    raw_slope, raw_intercept = _ols_slope_intercept(step_idx, e_arr)
+    secular_slope_per_step = float(raw_slope / energy_scale)
+    secular_slope_per_sec = float(secular_slope_per_step / dt)
+    secular_total_rel_shift = float(abs(raw_slope * (n_steps - 1)) / energy_scale)
+
+    fitted = raw_intercept + raw_slope * step_idx
+    oscillatory_rms_rel = float(np.sqrt(np.mean((e_arr - fitted) ** 2)) / energy_scale)
+    observed_max_rel_drift = float(np.max(np.abs(e_arr - e0)) / energy_scale)
+
+    metrics: dict[str, float | int | str | bool] = {
+        "num_steps": n_steps,
+        "dt": dt,
+        "initial_energy": round(e0, 10),
+        "final_energy": round(e_final, 10),
+        "observed_max_rel_drift": round(observed_max_rel_drift, 10),
+        "secular_slope_per_step": round(secular_slope_per_step, 10),
+        "secular_slope_per_sec": round(secular_slope_per_sec, 10),
+        "secular_total_rel_shift": round(secular_total_rel_shift, 10),
+        "oscillatory_rms_rel": round(oscillatory_rms_rel, 10),
+        "max_rel_drift": max_rel_drift,
+        "max_secular_slope_per_step": max_secular_slope_per_step,
+    }
+
+    findings: list[Finding] = []
+    if abs(secular_slope_per_step) > max_secular_slope_per_step:
+        findings.append(
+            Finding(
+                code="SYMPLECTIC_SECULAR_ENERGY_DRIFT",
+                severity=Severity.ERROR,
+                message=(
+                    f"Secular Hamiltonian energy slope {secular_slope_per_step:+.4e}/step "
+                    f"exceeds +/-{max_secular_slope_per_step:.4e}/step "
+                    f"(net linear shift={secular_total_rel_shift:.4f}, "
+                    f"oscillatory RMS={oscillatory_rms_rel:.4e})."
+                ),
+                subject="energies",
+                measured=round(abs(secular_slope_per_step), 10),
+                threshold=max_secular_slope_per_step,
+                remediation=(
+                    "Switch from non-symplectic explicit Euler/RK updates or stiff penalty "
+                    "impulses to velocity-Verlet, Stormer-Verlet, or implicit midpoint integration."
+                ),
+            )
+        )
+
+    if observed_max_rel_drift > max_rel_drift:
+        findings.append(
+            Finding(
+                code="SYMPLECTIC_ENERGY_EXCURSION_EXCEEDED",
+                severity=Severity.ERROR,
+                message=(
+                    f"Peak relative Hamiltonian excursion {observed_max_rel_drift:.4f} exceeds "
+                    f"max_rel_drift {max_rel_drift:.4f}."
+                ),
+                subject="energies",
+                measured=round(observed_max_rel_drift, 10),
+                threshold=max_rel_drift,
+                remediation="Reduce integration timestep dt or resolve stiff contact penetrations.",
+            )
+        )
+
+    verdict = Verdict.FAIL if findings else Verdict.PASS
+    return GateReport(
+        gate_name=gate_name,
+        domain=DOMAIN,
+        verdict=verdict,
+        summary=(
+            f"Hamiltonian trace ({n_steps} steps): max_rel_drift={observed_max_rel_drift:.3e}, "
+            f"secular_slope={secular_slope_per_step:+.3e}/step."
+        ),
+        metrics=metrics,
+        findings=tuple(findings),
     )

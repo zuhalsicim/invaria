@@ -28,11 +28,11 @@ from invaria.core.runner import (
 )
 from invaria.mcp.server import handle_mcp_request
 
-ALL_15_GATES: tuple[str, ...] = tuple(sorted(GATE_CATALOG.keys()))
+ALL_22_GATES: tuple[str, ...] = tuple(sorted(GATE_CATALOG.keys()))
 
 
-def test_version_1_0_1_and_pep561_py_typed_marker() -> None:
-    assert invaria.__version__ == "1.0.3"
+def test_version_1_1_0_and_pep561_py_typed_marker() -> None:
+    assert invaria.__version__ == "1.1.0"
     pkg_dir = Path(invaria.__file__).resolve().parent
     marker = pkg_dir / "py.typed"
     assert marker.exists()
@@ -42,12 +42,13 @@ def test_version_1_0_1_and_pep561_py_typed_marker() -> None:
 
 def test_top_level_python_api_check_gates_demo_and_run(tmp_path: Path) -> None:
     all_specs = invaria.gates()
-    assert len(all_specs) == 15
+    assert len(all_specs) == 22
     precision_specs = invaria.gates(domain="precision")
     assert {g.name for g in precision_specs} == {
         "precision.float32_stagnation",
         "precision.krylov_defect",
         "precision.quantization_collapse",
+        "precision.reduction_determinism",
     }
 
     # Enriched GateSpec properties expose plain-English catalog fields directly
@@ -71,9 +72,11 @@ def test_top_level_python_api_check_gates_demo_and_run(tmp_path: Path) -> None:
     # One-line invaria.demo(...)
     demo_pass = invaria.demo("passing")
     assert demo_pass.verdict == Verdict.PASS
-    assert len(demo_pass.gates) == 15
+    assert len(demo_pass.gates) == 22
     demo_fail = invaria.demo("showcase_failures")
     assert demo_fail.verdict == Verdict.FAIL
+    demo_coupled = invaria.demo("coupled")
+    assert demo_coupled.verdict == Verdict.PASS
 
     # invaria.run(...) accepts Path, str path, and SuiteManifest directly
     repo_root = Path(__file__).resolve().parents[1]
@@ -96,10 +99,10 @@ def test_top_level_python_api_check_gates_demo_and_run(tmp_path: Path) -> None:
     ckpt = tmp_path / "inline.ckpt.jsonl"
     from_obj = invaria.run(inline_manifest, checkpoint_file=str(ckpt), resume=True)
     assert from_obj.verdict == Verdict.PASS
-    assert from_obj.to_sarif()["runs"][0]["tool"]["driver"]["version"] == "1.0.3"
+    assert from_obj.to_sarif()["runs"][0]["tool"]["driver"]["version"] == "1.1.0"
 
 
-@pytest.mark.parametrize("gate_name", ALL_15_GATES)
+@pytest.mark.parametrize("gate_name", ALL_22_GATES)
 def test_every_catalog_entry_executes_passing_failing_and_valid_toml(gate_name: str) -> None:
     entry = get_catalog_entry(gate_name)
     assert len(entry.plain_why) >= 40
@@ -130,7 +133,7 @@ def test_cli_zero_arguments_prints_friendly_quickstart(
     rc = main([])
     assert rc == 0
     out = capsys.readouterr().out
-    assert "Invaria v1.0.3" in out
+    assert "Invaria v1.1.0" in out
     for expected_cmd in (
         "invaria demo",
         "invaria init",
@@ -167,7 +170,7 @@ def test_python_m_invaria_module_entrypoint() -> None:
         env={"PYTHONPATH": env_pythonpath, "PATH": ""},
     )
     assert proc_ver.returncode == 0
-    assert "invaria 1.0.3" in proc_ver.stdout
+    assert "invaria 1.1.0" in proc_ver.stdout
 
 
 def test_cli_init_minimal_full_and_overwrite_protection(
@@ -188,15 +191,15 @@ def test_cli_init_minimal_full_and_overwrite_protection(
     err_out = capsys.readouterr().err
     assert "--force" in err_out
 
-    # Generated minimal manifest runs cleanly with 5 gates across 5 domains
+    # Generated minimal manifest runs cleanly with 6 gates across 6 domains
     rc_run_min = main(["run", str(min_toml), "--format", "json"])
     assert rc_run_min == 0
     rep_min = json.loads(capsys.readouterr().out)
     assert rep_min["verdict"] == "PASS"
-    assert len(rep_min["gates"]) == 5
-    assert len({g["domain"] for g in rep_min["gates"]}) == 5
+    assert len(rep_min["gates"]) == 6
+    assert len({g["domain"] for g in rep_min["gates"]}) == 6
 
-    # Overwrite with --force and --preset full (all 15 gates)
+    # Overwrite with --force and --preset full (all 22 gates)
     rc_full = main(["init", "--output", str(min_toml), "--preset", "full", "--force"])
     assert rc_full == 0
     capsys.readouterr()
@@ -205,23 +208,23 @@ def test_cli_init_minimal_full_and_overwrite_protection(
     assert rc_run_full == 0
     rep_full = json.loads(capsys.readouterr().out)
     assert rep_full["verdict"] == "PASS"
-    assert len(rep_full["gates"]) == 15
+    assert len(rep_full["gates"]) == 22
 
 
 def test_cli_explain_overview_single_fuzzy_and_misspelled_suggestions(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # No gate_name: overview of all 5 packs and 15 gates
+    # No gate_name: overview of all 6 packs and 22 gates
     rc_all = main(["explain"])
     assert rc_all == 0
     out_all = capsys.readouterr().out
-    for gate_name in ALL_15_GATES:
+    for gate_name in ALL_22_GATES:
         assert gate_name in out_all
 
     rc_all_json = main(["explain", "--format", "json"])
     assert rc_all_json == 0
     parsed_all = json.loads(capsys.readouterr().out)
-    assert len(parsed_all) == 15
+    assert len(parsed_all) == 22
 
     # Exact gate name
     rc_one = main(["explain", "precision.float32_stagnation"])
@@ -252,13 +255,13 @@ def test_cli_doctor_self_diagnostic_markdown_and_json(
     assert rc_md == 0
     md_out = capsys.readouterr().out
     assert "Overall Status:** `OK`" in md_out
-    assert "15/15" in md_out
+    assert "22/22" in md_out
 
     rc_json = main(["doctor", "--format", "json"])
     assert rc_json == 0
     doc = json.loads(capsys.readouterr().out)
     assert doc["status"] == "ok"
-    assert doc["gates_verified"] == 15
+    assert doc["gates_verified"] == 22
     assert doc["all_gates_ok"] is True
     assert doc["checkpoint_recovery_ok"] is True
     assert doc["sqlite_wal_hash_chain_ok"] is True
@@ -418,7 +421,7 @@ def test_mcp_explain_gate_all_and_fuzzy_error() -> None:
     )
     assert all_resp is not None
     assert all_resp["result"]["isError"] is False
-    assert all_resp["result"]["structuredContent"]["count"] == 15
+    assert all_resp["result"]["structuredContent"]["count"] == 22
 
     typo_resp = handle_mcp_request(
         {

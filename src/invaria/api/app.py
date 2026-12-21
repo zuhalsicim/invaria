@@ -20,7 +20,7 @@ from invaria.core.config import SuiteManifest
 from invaria.core.models import GateReport, SuiteReport, Verdict
 from invaria.core.registry import get_gate, list_gates
 from invaria.core.runner import run_manifest, run_single_gate
-from invaria.demo import build_demo_manifest
+from invaria.demo import run_demo_suite
 from invaria.storage.ledger import (
     AuditLedger,
     PostgresRlsAuditLedger,
@@ -121,7 +121,7 @@ _LOCAL_WEB_HTML = r"""<!DOCTYPE html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Invaria: Fifteen Checks for Silent Failures | Local Verification Server</title>
+  <title>Invaria: Twenty-Two Checks for Silent Failures | Local Verification Server</title>
   <script>
     try {
       const savedTheme = localStorage.getItem("theme");
@@ -651,10 +651,11 @@ _LOCAL_WEB_HTML = r"""<!DOCTYPE html>
     <div class="eyebrow">
       Local Verification Server &middot; Numerical, Physical &amp; Statistical Checks in Python
     </div>
-    <h1>Fifteen Checks for Silent Failures When Aggregate Metrics Pass</h1>
+    <h1>Twenty-Two Checks for Silent Failures When Aggregate Metrics Pass</h1>
     <p class="lede">
-      Run any of the 15 checks against the local Python process, inspect multi-check suites with
-      tenant-isolated SHA-256 log chaining, and export SARIF 2.1.0 or Markdown summaries.
+      Run any of the 22 checks against the local Python process, inspect multi-check suites with
+      tenant-isolated SHA-256 log chaining, and export SARIF 2.1.0, PhysDeckTrace v1, or Markdown
+      summaries.
     </p>
 
     <h2>1. Test a single check in Python</h2>
@@ -662,7 +663,7 @@ _LOCAL_WEB_HTML = r"""<!DOCTYPE html>
       <div class="split-grid">
         <div class="col">
           <label for="pgGateSelect" class="field-label">
-            Check (15 checks across 5 domains)
+            Check (22 checks across 6 domains)
           </label>
           <select id="pgGateSelect" class="field-select"></select>
 
@@ -753,7 +754,7 @@ _LOCAL_WEB_HTML = r"""<!DOCTYPE html>
     <div class="panel">
       <div class="toolbar">
         <button id="btnPassing" class="btn primary" type="button">
-          Run 15-check valid baseline
+          Run 22-check valid baseline
         </button>
         <button id="btnFailures" class="btn" type="button">
           Run 5 hidden-bug examples
@@ -774,7 +775,7 @@ _LOCAL_WEB_HTML = r"""<!DOCTYPE html>
         </div>
         <div class="stat-item">
           <div class="stat-label">Registered checks</div>
-          <div id="statGates" class="stat-value">15</div>
+          <div id="statGates" class="stat-value">22</div>
         </div>
         <div class="stat-item">
           <div class="stat-label">SHA-256 log chain</div>
@@ -787,6 +788,9 @@ _LOCAL_WEB_HTML = r"""<!DOCTYPE html>
         <button type="button" class="btn filter-btn" data-domain="precision">Precision</button>
         <button type="button" class="btn filter-btn" data-domain="physics_sim">
           Physics &amp; Simulation
+        </button>
+        <button type="button" class="btn filter-btn" data-domain="geometry_quantum">
+          Geometry, Optics &amp; Quantum
         </button>
         <button type="button" class="btn filter-btn" data-domain="bio_imaging">
           Biomolecular Geometry
@@ -1286,11 +1290,9 @@ def create_app(ledger_path: Path | None = None) -> FastAPI:
         tenant_id: Annotated[str, Depends(_extract_tenant_id)],
     ) -> SuiteReport:
         try:
-            manifest = build_demo_manifest(mode)
+            report = run_demo_suite(mode, tenant_id=tenant_id)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        scoped_manifest = manifest.model_copy(update={"tenant_id": tenant_id})
-        report = run_manifest(scoped_manifest)
         metrics.observe_suite(report)
         ledger.append_run(report, tenant_id=tenant_id)
         return report
@@ -1327,5 +1329,15 @@ def create_app(ledger_path: Path | None = None) -> FastAPI:
         if record is None:
             raise HTTPException(status_code=404, detail="Run not found.")
         return record.report.to_sarif()
+
+    @fastapi_app.get("/v1/runs/{run_id}/physdeck")
+    def get_tenant_run_physdeck(
+        run_id: str,
+        tenant_id: Annotated[str, Depends(_extract_tenant_id)],
+    ) -> dict[str, Any]:
+        record = ledger.get_run(tenant_id, run_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Run not found.")
+        return record.report.to_physdeck_trace()
 
     return fastapi_app

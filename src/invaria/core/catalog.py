@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 DOMAIN_LABELS: dict[str, str] = {
     "precision": "Precision",
     "physics_sim": "Physics & Simulation",
+    "geometry_quantum": "Geometry, Optics & Quantum",
     "bio_imaging": "Biomolecular Geometry",
     "stats_eval": "Statistical Power",
     "agent_data_safety": "Sandbox & SQL Parity",
@@ -23,6 +24,7 @@ DOMAIN_LABELS: dict[str, str] = {
 DOMAIN_ORDER: tuple[str, ...] = (
     "precision",
     "physics_sim",
+    "geometry_quantum",
     "bio_imaging",
     "stats_eval",
     "agent_data_safety",
@@ -31,6 +33,7 @@ DOMAIN_ORDER: tuple[str, ...] = (
 MINIMAL_PRESET_GATES: tuple[str, ...] = (
     "precision.float32_stagnation",
     "physics.thermal_conservation",
+    "geometry.manifold_watertight",
     "bio.structure_stereochemistry",
     "stats.paired_release_gate",
     "safety.python_sandbox_diff",
@@ -920,6 +923,355 @@ GATE_CATALOG: dict[str, GateCatalogEntry] = {
             "max_exec_drift": 0.05,
         },
     ),
+    "precision.reduction_determinism": GateCatalogEntry(
+        gate_name="precision.reduction_determinism",
+        domain="precision",
+        domain_label="Precision",
+        plain_title="Float32 & BFloat16 Non-Associative Reduction Drift",
+        plain_why=(
+            "Parallel GPU reductions, batch-order shuffles, and sequential accumulators associate "
+            "float32 and bfloat16 additions differently. Large cancelling baselines swallow small "
+            "terms in sequential order while pairwise tree or Kahan-Babuska-Neumaier reductions "
+            "preserve them, causing non-deterministic batch results."
+        ),
+        key_params=(
+            (
+                "values",
+                "list[float] | array",
+                (
+                    "1D summand vector or 2D batch matrix reduced across multiple "
+                    "summation topologies."
+                ),
+            ),
+            (
+                "dtype",
+                "str = 'float32'",
+                "Target reduced accumulator format: 'float32' or 'bfloat16'.",
+            ),
+            (
+                "max_rel_drift",
+                "float = 1e-5",
+                "Maximum allowed relative spread and drift against float64 reference accumulation.",
+            ),
+        ),
+        passing_example={
+            "values": [0.25, 0.5, 0.75, 1.0, -0.5, 0.125, 0.375, 0.5],
+            "dtype": "float32",
+            "max_rel_drift": 1.0e-5,
+        },
+        failing_example={
+            "values": [20000000.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, -20000000.0],
+            "dtype": "float32",
+            "max_rel_drift": 1.0e-4,
+        },
+    ),
+    "physics.symplectic_energy": GateCatalogEntry(
+        gate_name="physics.symplectic_energy",
+        domain="physics_sim",
+        domain_label="Physics & Simulation",
+        plain_title="Symplectic Shadow-Hamiltonian vs Secular Energy Drift",
+        plain_why=(
+            "A symplectic integrator oscillates within a bounded shadow-Hamiltonian band over "
+            "thousands of steps, whereas a non-symplectic update or broken contact impulse injects "
+            "monotonic secular energy slope that passes short rollout bounds before exploding."
+        ),
+        key_params=(
+            (
+                "energies",
+                "list[float] | array",
+                "Total Hamiltonian energy series H(t_k) sampled along a rollout.",
+            ),
+            (
+                "dt",
+                "float = 0.01",
+                "Integration timestep in seconds.",
+            ),
+            (
+                "max_rel_drift",
+                "float = 0.02",
+                "Maximum allowed peak relative excursion from initial energy H(t_0).",
+            ),
+            (
+                "max_secular_slope_per_step",
+                "float = 1e-4",
+                "Maximum allowed normalized linear energy drift rate per integration step.",
+            ),
+        ),
+        passing_example={
+            "energies": [1.002, 1.000, 0.998, 1.000, 1.002, 1.000, 0.998, 1.000, 1.002],
+            "dt": 0.01,
+            "max_rel_drift": 0.01,
+            "max_secular_slope_per_step": 1.0e-4,
+        },
+        failing_example={
+            "energies": [1.000, 1.003, 1.006, 1.009, 1.012, 1.015, 1.018, 1.021],
+            "dt": 0.01,
+            "max_rel_drift": 0.05,
+            "max_secular_slope_per_step": 1.0e-4,
+        },
+    ),
+    "geometry.manifold_watertight": GateCatalogEntry(
+        gate_name="geometry.manifold_watertight",
+        domain="geometry_quantum",
+        domain_label="Geometry, Optics & Quantum",
+        plain_title="Watertight 2-Manifold CAD Mesh, Sub-Mesh & Signed Volume Audit",
+        plain_why=(
+            "CAD tessellators and boolean exporters can silently drop secondary solid components, "
+            "leave unpaired boundary cracks, flip face normals to negative enclosed volume, or "
+            "violate Euler characteristic chi = V - E + F while rendering plausible wireframes."
+        ),
+        key_params=(
+            (
+                "vertices",
+                "list[list[float]] | array",
+                "3D vertex coordinates of shape (V, 3).",
+            ),
+            (
+                "faces",
+                "list[list[int]] | array",
+                "0-based triangle vertex index triples of shape (F, 3).",
+            ),
+            (
+                "expected_components",
+                "int | None",
+                "Optional expected connected shell count to catch silent multi-body drops.",
+            ),
+            (
+                "min_signed_volume",
+                "float = 1e-12",
+                "Minimum required positive outward-oriented enclosed volume.",
+            ),
+        ),
+        passing_example={
+            "vertices": [
+                [0.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0],
+                [0.0, 0.0, 1.0],
+            ],
+            "faces": [
+                [0, 2, 1],
+                [0, 1, 3],
+                [0, 3, 2],
+                [1, 2, 3],
+            ],
+            "expected_components": 1,
+        },
+        failing_example={
+            "vertices": [
+                [0.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0],
+                [0.0, 0.0, 1.0],
+            ],
+            "faces": [
+                [0, 2, 1],
+                [0, 1, 3],
+                [0, 3, 2],
+                [0, 2, 3],
+            ],
+            "expected_components": 2,
+        },
+    ),
+    "geometry.oriented_aabb_clearance": GateCatalogEntry(
+        gate_name="geometry.oriented_aabb_clearance",
+        domain="geometry_quantum",
+        domain_label="Geometry, Optics & Quantum",
+        plain_title="Oriented Box SAT Clearance & Whitney Peg-Insertion Jamming Margin",
+        plain_why=(
+            "Checking collision clearance with unrotated world extents misses rotated OBB "
+            "collisions, while inflated world AABBs trigger phantom overlaps. During robotic "
+            "peg insertion, lateral tilt moments also cause two-point Whitney frictional jamming "
+            "even when geometric clearance exists."
+        ),
+        key_params=(
+            (
+                "center / half_extents",
+                "list[float]",
+                "3D center and positive local half-extents of the manipulated body.",
+            ),
+            (
+                "rotation_matrix",
+                "list[list[float]]",
+                "3x3 proper SO(3) pose matrix of the manipulated body.",
+            ),
+            (
+                "obstacle_center / obstacle_half_extents",
+                "list[float]",
+                "3D center and positive half-extents of the obstacle or socket wall.",
+            ),
+            (
+                "mu / f1_n / f2_n / moment_nm / peg_radius_m / insertion_force_z_n",
+                "float",
+                "Whitney contact-jamming parameters checking |mu*(F1 - F2) + M/r| < F_z.",
+            ),
+        ),
+        passing_example={
+            "center": [0.0, 0.0, 0.0],
+            "half_extents": [0.03, 0.01, 0.02],
+            "rotation_matrix": [[0.8, -0.6, 0.0], [0.6, 0.8, 0.0], [0.0, 0.0, 1.0]],
+            "obstacle_center": [0.06, 0.06, 0.0],
+            "obstacle_half_extents": [0.02, 0.02, 0.02],
+            "min_clearance_m": 0.005,
+            "mu": 0.15,
+            "f1_n": 4.0,
+            "f2_n": 3.5,
+            "moment_nm": 0.01,
+            "peg_radius_m": 0.005,
+            "insertion_force_z_n": 10.0,
+        },
+        failing_example={
+            "center": [0.0, 0.0, 0.0],
+            "half_extents": [0.05, 0.01, 0.02],
+            "rotation_matrix": [[0.8, -0.6, 0.0], [0.6, 0.8, 0.0], [0.0, 0.0, 1.0]],
+            "obstacle_center": [0.045, 0.035, 0.0],
+            "obstacle_half_extents": [0.02, 0.02, 0.02],
+            "min_clearance_m": 0.002,
+            "mu": 0.35,
+            "f1_n": 12.0,
+            "f2_n": 2.0,
+            "moment_nm": 0.04,
+            "peg_radius_m": 0.005,
+            "insertion_force_z_n": 8.0,
+        },
+    ),
+    "optics.nyquist_propagation": GateCatalogEntry(
+        gate_name="optics.nyquist_propagation",
+        domain="geometry_quantum",
+        domain_label="Geometry, Optics & Quantum",
+        plain_title="Angular-Spectrum & Fresnel Wave-Optics Nyquist Aliasing Gate",
+        plain_why=(
+            "FFT angular-spectrum propagation beyond z_critical undersamples high-frequency "
+            "transfer-function phase chirps (|dphi| > pi), wrapping diffracted energy across "
+            "periodic boundaries into sharp ghost fringes while total intensity still sums to 1."
+        ),
+        key_params=(
+            (
+                "wavelength_m",
+                "float = 532e-9",
+                "Optical wavelength lambda in meters.",
+            ),
+            (
+                "dx_m",
+                "float = 5e-6",
+                "Spatial grid pitch dx in meters.",
+            ),
+            (
+                "grid_size",
+                "int = 256",
+                "Number of pixels N along aperture width L = N * dx_m.",
+            ),
+            (
+                "propagation_z_m",
+                "float = 0.006",
+                "Propagation distance z in meters audited against z_critical.",
+            ),
+            (
+                "pad_factor",
+                "float = 1.0",
+                "Zero-padding factor >= 1.0 expanding effective FFT window L_eff.",
+            ),
+        ),
+        passing_example={
+            "wavelength_m": 532.0e-9,
+            "dx_m": 5.0e-6,
+            "grid_size": 256,
+            "propagation_z_m": 0.006,
+            "pad_factor": 1.0,
+            "propagator": "angular_spectrum",
+        },
+        failing_example={
+            "wavelength_m": 532.0e-9,
+            "dx_m": 5.0e-6,
+            "grid_size": 256,
+            "propagation_z_m": 0.045,
+            "pad_factor": 1.0,
+            "propagator": "angular_spectrum",
+        },
+    ),
+    "quantum.cptp_trace_positivity": GateCatalogEntry(
+        gate_name="quantum.cptp_trace_positivity",
+        domain="geometry_quantum",
+        domain_label="Geometry, Optics & Quantum",
+        plain_title="Quantum Density Matrix CPTP Positivity, Hermiticity & Purity",
+        plain_why=(
+            "Fixed-step Lindblad master-equation solvers and noisy tomography reconstructions can "
+            "preserve Tr(rho) = 1.0 and Hermiticity while overshooting coherences into negative "
+            "eigenvalues (lambda_min < 0) and unphysical purity Tr(rho^2) > 1."
+        ),
+        key_params=(
+            (
+                "rho_real / rho_imag",
+                "list[list[float]] | array",
+                "Real and optional imaginary parts of the d x d density matrix (or complex `rho`).",
+            ),
+            (
+                "tol",
+                "float = 1e-6",
+                (
+                    "Numerical tolerance for Hermiticity, unit trace, eigenvalue positivity, "
+                    "and purity."
+                ),
+            ),
+        ),
+        passing_example={
+            "rho_real": [[0.65, 0.25], [0.25, 0.35]],
+            "rho_imag": [[0.0, -0.10], [0.10, 0.0]],
+            "tol": 1.0e-6,
+        },
+        failing_example={
+            "rho_real": [[0.50, 0.60], [0.60, 0.50]],
+            "rho_imag": [[0.0, 0.0], [0.0, 0.0]],
+            "tol": 1.0e-6,
+        },
+    ),
+    "stats.split_leakage": GateCatalogEntry(
+        gate_name="stats.split_leakage",
+        domain="stats_eval",
+        domain_label="Statistical Power",
+        plain_title="Tabular Context Target Collapse & Train-Test Row Leakage Gate",
+        plain_why=(
+            "In-context tabular models divide by zero when a context split or ensemble chunk has "
+            "constant target y_train (ptp == 0), and ungrouped random splits leak exact or "
+            "near-duplicate feature rows from X_train into X_test, inflating validation accuracy."
+        ),
+        key_params=(
+            (
+                "X_train / y_train / X_test",
+                "array",
+                "Training features (N, D), training targets (N,), and test features (M, D).",
+            ),
+            (
+                "chunk_size",
+                "int | None",
+                "Optional context chunk size checked for per-chunk ptp(y_chunk) == 0.",
+            ),
+            (
+                "near_dup_atol",
+                "float = 1e-8",
+                "L-infinity row tolerance for near-duplicate train-to-test leakage.",
+            ),
+            (
+                "max_leakage_fraction",
+                "float = 0.0",
+                "Maximum allowed fraction of test rows matching training rows.",
+            ),
+        ),
+        passing_example={
+            "X_train": [[0.1, 1.2], [0.5, -0.8], [-0.9, 0.3], [1.4, 0.7]],
+            "y_train": [0.0, 1.0, 0.0, 1.0],
+            "X_test": [[0.25, 0.9], [-0.4, -0.2]],
+            "near_dup_atol": 1.0e-8,
+            "max_leakage_fraction": 0.0,
+        },
+        failing_example={
+            "X_train": [[0.1, 1.2], [0.5, -0.8], [-0.9, 0.3], [1.4, 0.7]],
+            "y_train": [1.0, 1.0, 1.0, 1.0],
+            "X_test": [[0.1, 1.2], [-0.4, -0.2]],
+            "near_dup_atol": 1.0e-8,
+            "max_leakage_fraction": 0.0,
+        },
+    ),
 }
 
 
@@ -1102,9 +1454,9 @@ def build_init_manifest_toml(preset: str = "minimal") -> str:
         raise ValueError(f"Unsupported preset '{preset}'. Expected 'minimal' or 'full'.")
 
     suite_name = (
-        "invaria-minimal-5-domain-suite"
+        "invaria-minimal-6-domain-suite"
         if normalized == "minimal"
-        else "invaria-full-15-gate-suite"
+        else "invaria-full-22-gate-suite"
     )
     selected_names: list[str] = (
         list(MINIMAL_PRESET_GATES)

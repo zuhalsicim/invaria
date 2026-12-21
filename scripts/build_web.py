@@ -23,14 +23,15 @@ from invaria.core.catalog import (  # noqa: E402
     serialize_gate_catalog_item,
 )
 from invaria.core.registry import list_gates  # noqa: E402
-from invaria.core.runner import run_manifest, run_single_gate  # noqa: E402
-from invaria.demo import build_demo_manifest  # noqa: E402
+from invaria.core.runner import run_single_gate  # noqa: E402
+from invaria.demo import run_demo_suite  # noqa: E402
 from invaria.storage.ledger import SqliteAuditLedger  # noqa: E402
 
 WEB_DOMAIN_FILTERS: tuple[tuple[str, str], ...] = (
     ("all", "All domains"),
     ("precision", "Precision"),
     ("physics_sim", "Physics & Simulation"),
+    ("geometry_quantum", "Geometry, Optics & Quantum"),
     ("bio_imaging", "Biomolecular Geometry"),
     ("stats_eval", "Statistical Power"),
     ("agent_data_safety", "Sandbox & SQL Parity"),
@@ -106,13 +107,17 @@ def _build_catalog_payload(repo_root: Path) -> dict[str, Any]:
             serialized["precomputed_failing_report"] = fail_rep.model_dump(mode="json")
             ordered_gates.append(serialized)
 
-    passing_suite = run_manifest(
-        build_demo_manifest("passing"),
-        run_id="run_baseline_15g",
+    passing_suite = run_demo_suite(
+        "passing",
+        run_id="run_baseline_22g",
     )
-    failures_suite = run_manifest(
-        build_demo_manifest("showcase_failures"),
+    failures_suite = run_demo_suite(
+        "showcase_failures",
         run_id="run_silent_bugs_5g",
+    )
+    coupled_suite = run_demo_suite(
+        "coupled",
+        run_id="run_coupled_6g",
     )
 
     with tempfile.TemporaryDirectory(prefix="invaria_web_ledger_") as tmp_str:
@@ -136,11 +141,19 @@ def _build_catalog_payload(repo_root: Path) -> dict[str, Any]:
                 "report": passing_suite.model_dump(mode="json"),
                 "sarif": passing_suite.to_sarif(),
                 "markdown": passing_suite.to_markdown(),
+                "physdeck": passing_suite.to_physdeck_trace(),
             },
             "showcase_failures": {
                 "report": failures_suite.model_dump(mode="json"),
                 "sarif": failures_suite.to_sarif(),
                 "markdown": failures_suite.to_markdown(),
+                "physdeck": failures_suite.to_physdeck_trace(),
+            },
+            "coupled": {
+                "report": coupled_suite.model_dump(mode="json"),
+                "sarif": coupled_suite.to_sarif(),
+                "markdown": coupled_suite.to_markdown(),
+                "physdeck": coupled_suite.to_physdeck_trace(),
             },
         },
         "initial_ledger": {
@@ -204,8 +217,8 @@ def build_web_bundle(
             "name": "Invaria: Numerical & Physical Checks",
             "short_name": "Invaria",
             "description": (
-                "Fifteen Python and NumPy checks for silent numerical, physical, "
-                "and statistical failures when aggregate metrics pass."
+                "Twenty-two Python and NumPy checks for silent numerical, physical, "
+                "geometric, optical, quantum, and statistical failures when aggregate metrics pass."
             ),
             "start_url": "./",
             "scope": "./",

@@ -38,7 +38,7 @@ def test_pyproject_dependabot_devcontainer_and_workflows_v1_hygiene() -> None:
     pyproject = tomllib.loads(pyproject_raw.decode("utf-8"))
 
     proj = pyproject["project"]
-    assert proj["version"] == "1.0.3"
+    assert proj["version"] == "1.1.0"
     assert "control plane" not in proj["description"].lower()
     assert proj["urls"]["Homepage"] == "https://zuhalsicimkaradavut.com/invaria/"
     deps = set(proj["dependencies"])
@@ -97,7 +97,7 @@ def test_build_web_bundle_generates_wheel_catalog_and_clean_assets(tmp_path: Pat
     build_web = _load_build_web_module()
     dist_dir = build_web.build_web_bundle(repo_root=REPO_ROOT, out_dir=tmp_path / "web_dist")
 
-    wheel_file = dist_dir / "wheels" / "invaria-1.0.3-py3-none-any.whl"
+    wheel_file = dist_dir / "wheels" / "invaria-1.1.0-py3-none-any.whl"
     assert wheel_file.is_file()
     assert (dist_dir / "manifest.webmanifest").is_file()
     assert (dist_dir / "sw.js").is_file()
@@ -111,14 +111,14 @@ def test_build_web_bundle_generates_wheel_catalog_and_clean_assets(tmp_path: Pat
 
     manifest = json.loads((dist_dir / "wheel-manifest.json").read_text(encoding="utf-8"))
     assert manifest == {
-        "wheel": "wheels/invaria-1.0.3-py3-none-any.whl",
-        "version": "1.0.3",
+        "wheel": "wheels/invaria-1.1.0-py3-none-any.whl",
+        "version": "1.1.0",
     }
 
     catalog = json.loads((dist_dir / "catalog.json").read_text(encoding="utf-8"))
-    assert catalog["version"] == "1.0.3"
-    assert catalog["gate_count"] == 15
-    assert len(catalog["gates"]) == 15
+    assert catalog["version"] == "1.1.0"
+    assert catalog["gate_count"] == 22
+    assert len(catalog["gates"]) == 22
 
     required_gate_fields = {
         "name",
@@ -139,7 +139,9 @@ def test_build_web_bundle_generates_wheel_catalog_and_clean_assets(tmp_path: Pat
         assert required_gate_fields <= set(gate_item.keys())
 
     assert catalog["precomputed_suites"]["passing"]["report"]["verdict"] == "PASS"
-    assert len(catalog["precomputed_suites"]["passing"]["report"]["gates"]) == 15
+    assert len(catalog["precomputed_suites"]["passing"]["report"]["gates"]) == 22
+    assert catalog["precomputed_suites"]["coupled"]["report"]["verdict"] == "PASS"
+    assert catalog["precomputed_suites"]["coupled"]["physdeck"]["schema"] == "physdeck.trace.v1"
     assert catalog["precomputed_suites"]["showcase_failures"]["report"]["verdict"] == "FAIL"
     assert catalog["precomputed_suites"]["showcase_failures"]["sarif"]["version"] == "2.1.0"
     assert catalog["initial_ledger"]["chain_valid"] is True
@@ -161,7 +163,7 @@ def test_build_web_bundle_generates_wheel_catalog_and_clean_assets(tmp_path: Pat
     for banned in ("Control Plane", "Mission Control", "Epistemic", "Live Browser Playground"):
         assert banned.lower() not in html_text.lower()
     for required_ui in (
-        "Fifteen Checks for Silent Failures When Aggregate Metrics Pass",
+        "Twenty-Two Checks for Silent Failures When Aggregate Metrics Pass",
         "Python in browser: loading CPython 3.12 + NumPy...",
         "Dark theme",
         'localStorage.getItem("theme")',
@@ -181,12 +183,14 @@ def test_build_web_bundle_generates_wheel_catalog_and_clean_assets(tmp_path: Pat
         "Valid input",
         "Silent-bug input",
         "Run check in Python",
-        "Run 15-check valid baseline",
+        "Run 22-check valid baseline",
         "Run 5 hidden-bug examples",
+        "Run coupled PhysDeck loop",
         "Run TOML manifest in Python",
         "All domains",
         "Precision",
         "Physics &amp; Simulation",
+        "Geometry, Optics &amp; Quantum",
         "Biomolecular Geometry",
         "Statistical Power",
         "Sandbox &amp; SQL Parity",
@@ -255,7 +259,7 @@ def test_embedded_pyodide_python_bridge_executes_gates_negative_zero_and_toml(
     example_toml = (REPO_ROOT / "examples" / "invaria.toml").read_text(encoding="utf-8")
     toml_res = json.loads(ns["wasm_run_toml_manifest"](example_toml))
     assert toml_res["report"]["verdict"] == "PASS"
-    assert len(toml_res["report"]["gates"]) == 15
+    assert len(toml_res["report"]["gates"]) == 22
     assert toml_res["ledger"]["chain_valid"] is True
     assert len(toml_res["ledger"]["runs"]) == 2
 

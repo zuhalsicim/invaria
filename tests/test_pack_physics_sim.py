@@ -196,7 +196,7 @@ def test_jbeam_2000hz_catches_nodal_gershgorin_hub_instability_when_pairwise_pas
     tmp_path: Path,
 ) -> None:
     # 1 kg hub connected to 8 heavy 100 kg rim nodes with k = 1.2e6 N/m:
-    # Pairwise omega_n * dt ~ 0.55 < 2.0 (passes!), yet nodal Gershgorin at hub ~ 2.19 >= 2.0
+    # Pairwise omega_n * dt ~ 0.55 < 2.0 (passes), yet nodal Gershgorin at hub ~ 2.19 >= 2.0
     nodes = [{"id": "hub", "mass_kg": 1.0, "pos": [0.0, 0.0, 0.0]}] + [
         {"id": f"rim_{idx}", "mass_kg": 100.0, "pos": [1.0, float(idx), 0.0]} for idx in range(8)
     ]
@@ -267,7 +267,7 @@ def test_degradation_window_drift_passes_consistent_linear_fade(tmp_path: Path) 
 def test_degradation_window_drift_catches_knee_point_acceleration(tmp_path: Path) -> None:
     # Cycles 0..80: slow fade (-0.0025 Ah/cycle, 2.0 -> 1.80 Ah)
     # Cycles 81..100: sharp knee-point fade (-0.015 Ah/cycle, 1.80 -> 1.50 Ah)
-    # Recent-window EoL (at 1.40 Ah) is ~106.7 cycles, whereas full-history linear fit > 150 cycles!
+    # Recent-window EoL (at 1.40 Ah) is ~106.7 cycles, whereas full-history linear fit > 150 cycles.
     cycles = [float(idx) for idx in range(101)]
     capacities = [(2.0 - 0.0025 * c) if c <= 80.0 else (1.80 - 0.015 * (c - 80.0)) for c in cycles]
     report = physics_mod.check_degradation_window_drift(

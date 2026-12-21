@@ -1,10 +1,12 @@
-"""Invaria: Python checks for silent numerical, physical, biomolecular, and statistical failures."""
+"""Invaria: Python checks for silent numerical, physical, geometric, and statistical bugs."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
 
+from invaria import adapters
+from invaria.core.array_io import as_f64_array, preserve_namespace_info
 from invaria.core.config import GateInvocationConfig, SuiteManifest
 from invaria.core.models import (
     INVARIA_VERSION,
@@ -16,7 +18,7 @@ from invaria.core.models import (
 )
 from invaria.core.registry import GateSpec, list_gates
 from invaria.core.runner import run_manifest, run_single_gate
-from invaria.demo import build_demo_manifest
+from invaria.demo import run_demo_suite
 
 __version__ = INVARIA_VERSION
 
@@ -55,16 +57,18 @@ def run(
 
 
 def demo(mode: str = "passing") -> SuiteReport:
-    """Execute a built-in 5-domain demo suite ('passing' or 'showcase_failures')."""
-    return run_manifest(build_demo_manifest(mode))
+    """Execute a built-in demo suite ('passing', 'showcase_failures', or 'coupled')."""
+    return run_demo_suite(mode)
 
 
 def gates(domain: str | None = None) -> list[GateSpec]:
-    """Return all registered gates, optionally filtered by `domain`."""
+    """Return all registered gates, optionally filtered by `domain` or gate prefix."""
     specs = list_gates()
     if domain is not None and domain.strip():
         target = domain.strip()
-        return [spec for spec in specs if spec.domain == target]
+        return [
+            spec for spec in specs if spec.domain == target or spec.name.split(".", 1)[0] == target
+        ]
     return specs
 
 
@@ -78,8 +82,11 @@ __all__ = [
     "SuiteReport",
     "Verdict",
     "__version__",
+    "adapters",
+    "as_f64_array",
     "check",
     "demo",
     "gates",
+    "preserve_namespace_info",
     "run",
 ]

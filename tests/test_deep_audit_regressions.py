@@ -685,6 +685,7 @@ def test_version_parity_and_service_worker_ignore_search_and_offline_503(tmp_pat
         content = (REPO_ROOT / rel).read_text(encoding="utf-8")
         assert "1.0.1" not in content, f"Stale version 1.0.1 found in {rel}"
         assert "1.0.2" not in content, f"Stale version 1.0.2 found in {rel}"
+        assert "1.0.3" not in content, f"Stale version 1.0.3 found in {rel}"
         assert expected_ver in content
 
     script_path = REPO_ROOT / "scripts" / "build_web.py"

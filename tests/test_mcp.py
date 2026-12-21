@@ -56,7 +56,7 @@ def test_mcp_tools_call_roundtrips() -> None:
     assert gates_resp is not None
     assert gates_resp["result"]["isError"] is False
     gates_payload: dict[str, Any] = json.loads(gates_resp["result"]["content"][0]["text"])
-    assert gates_payload["count"] == 15
+    assert gates_payload["count"] == 22
 
     explain_resp = handle_mcp_request(
         {

@@ -26,22 +26,23 @@ from invaria.core.config import GateInvocationConfig, SuiteManifest
 from invaria.core.models import GateReport, SuiteReport, Verdict
 from invaria.core.registry import list_gates, resolve_gate
 from invaria.core.runner import run_manifest, run_single_gate
-from invaria.demo import build_demo_manifest
+from invaria.demo import run_demo_suite
 from invaria.mcp.server import serve_stdio
 from invaria.storage.ledger import SqliteAuditLedger, validate_tenant_id
 
 
 def _render_quickstart_overview() -> str:
     lines = [
-        f"Invaria v{__version__}: scientific, physical, biomolecular, statistical, "
-        "and safety verification.",
+        f"Invaria v{__version__}: scientific, physical, geometric, optical, quantum, "
+        "biomolecular, statistical, and safety verification.",
         "",
         "Quickstart Commands:",
-        "  invaria demo                       Run the 15-gate passing baseline across 5 domains",
+        "  invaria demo                       Run the 22-gate passing baseline across 6 domains",
         "  invaria demo --mode showcase_failures  Catch 5 silent domain bugs where RMSE passes",
+        "  invaria demo --mode coupled        Run closed-loop gate + rational SOS + PhysDeckTrace",
         "  invaria init                       Create a commented invaria.toml in this directory",
         "  invaria run invaria.toml           Execute a TOML suite manifest",
-        "  invaria explain                    Browse plain-English guides for all 15 gates",
+        "  invaria explain                    Browse plain-English guides for all 22 gates",
         "  invaria explain <gate>             Show parameters, Python snippet, and TOML config",
         "  invaria doctor                     Run an end-to-end self-diagnostic (< 250 ms)",
         "  invaria serve                      Start the local FastAPI web interface and REST API",
@@ -61,6 +62,8 @@ def _format_suite_output(report: SuiteReport, fmt: str) -> str:
         return json.dumps(report.model_dump(mode="json"), indent=2, sort_keys=True) + "\n"
     if fmt == "sarif":
         return json.dumps(report.to_sarif(), indent=2, sort_keys=True) + "\n"
+    if fmt == "physdeck":
+        return json.dumps(report.to_physdeck_trace(), indent=2, allow_nan=False) + "\n"
     return report.to_markdown()
 
 
@@ -119,7 +122,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--preset",
         choices=("minimal", "full"),
         default="minimal",
-        help="Manifest preset: minimal (5 gates across 5 domains) or full (all 15 gates).",
+        help="Manifest preset: minimal (6 gates across 6 domains) or full (all 22 gates).",
     )
     p_init.add_argument(
         "--force",
@@ -129,7 +132,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_explain = subparsers.add_parser(
         "explain",
-        help="Explain one gate (parameters, Python & TOML snippets) or all 15 gates.",
+        help="Explain one gate (parameters, Python & TOML snippets) or all 22 gates.",
     )
     p_explain.add_argument(
         "gate_name",
@@ -146,7 +149,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_doctor = subparsers.add_parser(
         "doctor",
-        help="Run a fast end-to-end self-diagnostic across all 15 gates, checkpoints, and WAL.",
+        help="Run a fast end-to-end self-diagnostic across all 22 gates, checkpoints, and WAL.",
     )
     p_doctor.add_argument(
         "--format",
@@ -167,7 +170,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("manifest", help="Path to invaria.toml suite manifest.")
     p_run.add_argument(
         "--format",
-        choices=("markdown", "json", "sarif"),
+        choices=("markdown", "json", "sarif", "physdeck"),
         default="markdown",
         help="Report serialization format.",
     )
@@ -204,21 +207,28 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     p_gate.add_argument(
         "--format",
-        choices=("markdown", "json"),
+        choices=("markdown", "json", "physdeck"),
         default="markdown",
         help="Gate report output format.",
     )
 
-    p_demo = subparsers.add_parser("demo", help="Run built-in 5-domain demonstration suites.")
+    p_demo = subparsers.add_parser("demo", help="Run built-in 6-domain demonstration suites.")
+    p_demo.add_argument(
+        "pos_mode",
+        nargs="?",
+        choices=("passing", "showcase_failures", "coupled"),
+        default=None,
+        help="Optional positional demo mode ('passing', 'showcase_failures', or 'coupled').",
+    )
     p_demo.add_argument(
         "--mode",
-        choices=("passing", "showcase_failures"),
-        default="passing",
+        choices=("passing", "showcase_failures", "coupled"),
+        default=None,
         help="Demo suite mode.",
     )
     p_demo.add_argument(
         "--format",
-        choices=("markdown", "json", "sarif"),
+        choices=("markdown", "json", "sarif", "physdeck"),
         default="markdown",
         help="Report serialization format.",
     )
@@ -249,9 +259,9 @@ def _cmd_init(args: argparse.Namespace) -> int:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content, encoding="utf-8", newline="\n")
 
-    gate_count = 5 if preset == "minimal" else 15
+    gate_count = 6 if preset == "minimal" else 22
     lines = [
-        f"Created '{output_arg}' ({preset} preset, {gate_count} gates across 5 domains).",
+        f"Created '{output_arg}' ({preset} preset, {gate_count} gates across 6 domains).",
         f"Next step: invaria run {output_arg}",
     ]
     sys.stdout.write("\n".join(lines) + "\n")
@@ -297,10 +307,11 @@ def _render_single_gate_explanation_markdown(item: dict[str, Any]) -> str:
 
 def _render_all_gates_explanation_markdown(items: list[dict[str, Any]]) -> str:
     lines = [
-        "# Invaria Gate Guide (5 Domain Packs, 15 Gates)",
+        "# Invaria Gate Guide (6 Domain Packs, 22 Gates)",
         "",
-        "Invaria checks numerical, physical, biomolecular, statistical, and agent invariants "
-        "that pass aggregate RMSE or top-line accuracy checks when broken.",
+        "Invaria checks numerical, physical, geometric, optical, quantum, biomolecular, "
+        "statistical, and agent invariants that pass aggregate RMSE or top-line accuracy checks "
+        "when broken.",
     ]
     by_domain: dict[str, list[dict[str, Any]]] = {dom: [] for dom in DOMAIN_ORDER}
     for item in items:
@@ -432,7 +443,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         pkg: importlib.util.find_spec(pkg) is not None for pkg in ("fastapi", "uvicorn", "psycopg")
     }
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-    overall_ok = all_gates_ok and checkpoint_ok and ledger_ok and len(specs) == 15
+    overall_ok = all_gates_ok and checkpoint_ok and ledger_ok and len(specs) == 22
 
     payload: dict[str, Any] = {
         "status": "ok" if overall_ok else "failed",
@@ -458,7 +469,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             "",
             f"- **Overall Status:** `{'OK' if overall_ok else 'FAILED'}`",
             f"- **Total Duration:** `{elapsed_ms:.2f} ms`",
-            f"- **Gates Verified (Passing + Failing Fixtures):** `{len(specs)}/15` "
+            f"- **Gates Verified (Passing + Failing Fixtures):** `{len(specs)}/22` "
             f"(`{'PASS' if all_gates_ok else 'FAIL'}`)",
             f"- **Crash-Atomic O(1) Checkpoint Recovery:** `{'PASS' if checkpoint_ok else 'FAIL'}`",
             f"- **SQLite WAL SHA-256 Hash-Chain & Tamper Detection:** "
@@ -530,10 +541,13 @@ def _cmd_gate(args: argparse.Namespace) -> int:
     if not isinstance(raw_params, dict):
         raise ValueError("--params must decode to a JSON object.")
     report = run_single_gate(str(args.gate_name), raw_params, Path.cwd())
-    if str(args.format) == "json":
+    fmt = str(args.format)
+    if fmt == "json":
         sys.stdout.write(
             json.dumps(report.model_dump(mode="json"), indent=2, sort_keys=True) + "\n"
         )
+    elif fmt == "physdeck":
+        sys.stdout.write(json.dumps(report.to_physdeck_trace(), indent=2, allow_nan=False) + "\n")
     else:
         sys.stdout.write(_format_gate_markdown(report))
     sys.stdout.flush()
@@ -541,8 +555,8 @@ def _cmd_gate(args: argparse.Namespace) -> int:
 
 
 def _cmd_demo(args: argparse.Namespace) -> int:
-    manifest = build_demo_manifest(str(args.mode))
-    report = run_manifest(manifest)
+    effective_mode = str(args.mode or args.pos_mode or "passing")
+    report = run_demo_suite(effective_mode)
     rendered = _format_suite_output(report, str(args.format))
     _emit_output(rendered, str(args.output) if args.output is not None else None)
     return 2 if report.verdict.is_blocking else 0

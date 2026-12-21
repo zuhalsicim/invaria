@@ -13,7 +13,7 @@ from invaria.core.catalog import serialize_gate_catalog_item
 from invaria.core.config import GateInvocationConfig, SuiteManifest
 from invaria.core.registry import list_gates, resolve_gate
 from invaria.core.runner import run_manifest, run_single_gate
-from invaria.demo import build_demo_manifest
+from invaria.demo import run_demo_suite
 
 _DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 
@@ -30,8 +30,9 @@ _TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "domain": {
                     "type": "string",
                     "description": (
-                        "Optional domain filter "
-                        "(precision, physics_sim, bio_imaging, stats_eval, agent_data_safety)."
+                        "Optional domain or prefix filter "
+                        "(precision, physics_sim, geometry_quantum, bio_imaging, "
+                        "stats_eval, agent_data_safety)."
                     ),
                 }
             },
@@ -43,7 +44,7 @@ _TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "description": (
             "Explain a verification gate in plain English with key parameter defaults, "
             "passing/failing example payloads, and Python/TOML snippets (or omit gate_name "
-            "to retrieve all 15 gates)."
+            "to retrieve all 22 gates)."
         ),
         "inputSchema": {
             "type": "object",
@@ -82,15 +83,15 @@ _TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "run_demo_suite",
         "description": (
-            "Execute a built-in 5-domain demonstration verification suite "
-            "('passing' baseline or 'showcase_failures' silent-bug audit)."
+            "Execute a built-in 6-domain demonstration verification suite "
+            "('passing' baseline, 'showcase_failures' silent-bug audit, or 'coupled' closed-loop)."
         ),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "mode": {
                     "type": "string",
-                    "enum": ["passing", "showcase_failures"],
+                    "enum": ["passing", "showcase_failures", "coupled"],
                     "default": "passing",
                 }
             },
@@ -160,7 +161,8 @@ def _execute_tool_call(req_id: Any, tool_name: str, arguments: dict[str, Any]) -
         domain_filter = arguments.get("domain")
         specs = list_gates()
         if isinstance(domain_filter, str) and domain_filter.strip():
-            specs = [s for s in specs if s.domain == domain_filter.strip()]
+            target = domain_filter.strip()
+            specs = [s for s in specs if s.domain == target or s.name.split(".", 1)[0] == target]
         gates_payload = [
             {
                 "name": s.name,
@@ -209,8 +211,7 @@ def _execute_tool_call(req_id: Any, tool_name: str, arguments: dict[str, Any]) -
         if not isinstance(mode, str):
             return _jsonrpc_error(req_id, -32602, "Parameter 'mode' must be a string.")
         try:
-            manifest = build_demo_manifest(mode)
-            suite_report = run_manifest(manifest)
+            suite_report = run_demo_suite(mode)
         except Exception as exc:
             return _tool_result(req_id, {"error": str(exc)}, is_error=True)
         return _tool_result(req_id, suite_report.model_dump(mode="json"))

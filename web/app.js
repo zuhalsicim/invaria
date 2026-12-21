@@ -13,7 +13,7 @@ from invaria.core.catalog import render_python_snippet
 from invaria.core.config import GateInvocationConfig, SuiteManifest
 from invaria.core.models import SuiteReport
 from invaria.core.runner import run_manifest
-from invaria.demo import build_demo_manifest
+from invaria.demo import run_demo_suite
 from invaria.storage.ledger import SqliteAuditLedger
 
 _BROWSER_LEDGER = SqliteAuditLedger(Path("/tmp/invaria_browser_ledger.sqlite3"))
@@ -43,6 +43,7 @@ def wasm_run_single_gate(gate_name: str, raw_params_json: str) -> str:
         {
             "report": report.model_dump(mode="json"),
             "python_snippet": snippet,
+            "physdeck_permalink": report.to_physdeck_permalink(),
         }
     )
 
@@ -55,6 +56,7 @@ def _serialize_suite_bundle(suite_report: SuiteReport) -> str:
             "report": suite_report.model_dump(mode="json"),
             "sarif": suite_report.to_sarif(),
             "markdown": suite_report.to_markdown(),
+            "physdeck_permalink": suite_report.to_physdeck_permalink(),
             "ledger": {
                 "tenant_id": "default",
                 "chain_valid": chain_valid,
@@ -65,8 +67,7 @@ def _serialize_suite_bundle(suite_report: SuiteReport) -> str:
 
 
 def wasm_run_demo_suite(mode: str) -> str:
-    manifest = build_demo_manifest(mode)
-    suite_report = run_manifest(manifest)
+    suite_report = run_demo_suite(mode)
     _BROWSER_LEDGER.append_run(suite_report, tenant_id="default")
     return _serialize_suite_bundle(suite_report)
 
@@ -93,6 +94,124 @@ def wasm_run_toml_manifest(toml_text: str) -> str:
     _BROWSER_LEDGER.append_run(suite_report, tenant_id="default")
     return _serialize_suite_bundle(suite_report)
 `;
+
+const STACK_RECIPES = {
+  tesseract: `from invaria.adapters.tesseract import audit_tesseract_pipeline
+
+# Checks eps-free bilinear <JVP(v), u> == <v, VJP(u)> and Richardson FD order
+# to separate broken custom VJPs from C0 kinks and float32 stagnation.
+report = audit_tesseract_pipeline(stages=[radial_flux_stage], inputs=state_f64)
+if report.verdict.value in ("FAIL", "HOLD"):
+    print(report.to_physdeck_permalink())`,
+  warp_genesis: `import invaria
+from invaria.adapters.genesis import audit_rollout
+
+# Accepts wp.array (DLPack), torch.Tensor (GPU or CPU), or jax.Array directly
+step_report = invaria.check("physics.symplectic_energy", energies=hamiltonian_trace)
+rollout_report = audit_rollout(energies=hamiltonian_trace, clearances=contact_gaps)
+print(step_report.verdict.value, rollout_report.summary)`,
+  pymc: `from invaria.adapters.pymc import audit_inference_data
+
+# Duck-types arviz.InferenceData and xarray.DataTree without importing PyMC:
+# checks NUTS divergences, E-BFMI < 0.30, mu vs posterior_predictive noise,
+# and exact rational Frechet-Boole posterior interval bounds.
+report = audit_inference_data(idata)
+print(report.verdict.value, report.findings)`,
+  evals: `from invaria.adapters.inspect_ai import audit_eval_pair, audit_lean_submission
+from invaria.adapters.verifiers import make_finite_reward
+
+pair_gate = audit_eval_pair(baseline_log, candidate_log, min_effect=0.03)
+lean_gate = audit_lean_submission(generated_lean_source)
+safe_reward = make_finite_reward(raw_env_reward_fn)  # guaranteed finite in [0.0, 1.0]`,
+  arrow_vericore: `import invaria
+from invaria.adapters.cps import certify_polynomial_lyapunov
+
+# Zero-copy Apache Arrow PyCapsule (__arrow_c_array__) + exact rational LDL^T -> Lean 4
+leak_gate = invaria.check("stats.split_leakage", x_train=arrow_train, y_train=y_tr, x_test=arrow_test)
+cert = certify_polynomial_lyapunov(gram_matrix_q)
+print(leak_gate.verdict.value, cert.emit_lean4()[:160])`,
+};
+
+const PHYSDECK_BASE_URL = "https://zuhalsicimkaradavut.com/physdeck/";
+
+function encodeUtf8Base64Url(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function buildFallbackPhysdeckPermalink(reportObj) {
+  if (reportObj === null || reportObj === undefined) {
+    return `${PHYSDECK_BASE_URL}#deck=trace-inspector`;
+  }
+  const isSuite = Array.isArray(reportObj.gates);
+  let frames = [];
+  if (isSuite) {
+    frames = reportObj.gates.slice(0, 32).map((g, idx) => {
+      const mVals = Object.values(g.metrics || {}).filter(
+        (v) => typeof v === "number" && Number.isFinite(v)
+      );
+      const vals = mVals.length > 0 ? mVals.slice(0, 8) : [Number(g.duration_ms || 0)];
+      return {
+        step: idx,
+        label: String(g.gate_name || `step_${idx}`),
+        values: vals,
+        reference: vals,
+        defect: g.verdict === "PASS" ? 0 : 1,
+      };
+    });
+  } else {
+    const entries = Object.entries(reportObj.metrics || {}).filter(
+      ([, v]) => typeof v === "number" && Number.isFinite(v)
+    );
+    frames =
+      entries.length > 0
+        ? entries.slice(0, 16).map(([k, v], idx) => ({
+            step: idx,
+            label: String(k),
+            values: [Number(v)],
+            reference: [Number(v)],
+            defect: reportObj.verdict === "PASS" ? 0 : 1,
+          }))
+        : [
+            {
+              step: 0,
+              label: String(reportObj.gate_name || "check"),
+              values: [Number(reportObj.duration_ms || 0)],
+              reference: [0],
+              defect: reportObj.verdict === "PASS" ? 0 : 1,
+            },
+          ];
+  }
+  const gateName = isSuite
+    ? String(reportObj.suite_name || "invaria.suite")
+    : String(reportObj.gate_name || "invaria.gate");
+  const verdictRaw = String(reportObj.verdict || "FAIL");
+  const verdict =
+    verdictRaw === "PASS" ||
+    verdictRaw === "HOLD" ||
+    verdictRaw === "INSUFFICIENT_POWER" ||
+    verdictRaw === "FAIL"
+      ? verdictRaw
+      : "FAIL";
+  const tracePayload = {
+    schema: "physdeck.trace.v1",
+    source: "invaria",
+    version: "1.1.0",
+    title: isSuite
+      ? `Invaria Suite: ${gateName} (${verdict})`
+      : `Invaria Check: ${gateName} (${verdict})`,
+    gateName,
+    verdict,
+    summary: String(reportObj.summary || `Run ${reportObj.run_id || ""}`),
+    frames,
+  };
+  const encoded = encodeUtf8Base64Url(JSON.stringify(tracePayload));
+  return `${PHYSDECK_BASE_URL}#trace=${encoded}`;
+}
 
 const state = {
   catalog: null,
@@ -269,7 +388,11 @@ function renderFindingsHtml(findings) {
     .join("");
 }
 
-function renderSingleGateResult(report, engineLabel) {
+function renderSingleGateResult(report, engineLabel, explicitPermalink) {
+  const linkEl = document.getElementById("btnOpenPhysdeckSingle");
+  if (linkEl !== null) {
+    linkEl.href = explicitPermalink || buildFallbackPhysdeckPermalink(report);
+  }
   const box = document.getElementById("pgResult");
   const verdictSafe = escapeHtml(report.verdict);
   const durMs = Number(report.duration_ms || 0).toFixed(2);
@@ -373,6 +496,12 @@ function applySuiteBundle(bundle, sourceLabel) {
   state.currentSarif = bundle.sarif;
   state.currentMarkdown = bundle.markdown;
   state.currentSourceTag = sourceLabel;
+
+  const suiteLinkEl = document.getElementById("btnOpenPhysdeckSuite");
+  if (suiteLinkEl !== null) {
+    suiteLinkEl.href =
+      bundle.physdeck_permalink || buildFallbackPhysdeckPermalink(bundle.report);
+  }
 
   const rep = bundle.report;
   const verdictSafe = escapeHtml(rep.verdict);
@@ -497,7 +626,7 @@ async function bootPyodideKernel(wheelManifest) {
       pyodide.loadPackage(["numpy", "pydantic", "pyyaml", "sqlite3", "micropip"]),
     ]);
 
-    const wheelFilename = wheelManifest.wheel.split("/").pop() || "invaria-1.0.3-py3-none-any.whl";
+    const wheelFilename = wheelManifest.wheel.split("/").pop() || "invaria-1.1.0-py3-none-any.whl";
     const emfsWheelPath = `/tmp/${wheelFilename}`;
     pyodide.FS.writeFile(emfsWheelPath, new Uint8Array(wheelBuf));
 
@@ -529,8 +658,8 @@ async function bootPyodideKernel(wheelManifest) {
     updateRuntimeStatus(
       "offline",
       "Python in browser: offline (precomputed results active)",
-      `Pyodide WebAssembly runtime could not be loaded (${reason}). Precomputed 15-check baseline, ` +
-        `5-bug examples, check presets, SHA-256 log, and SARIF 2.1.0 download remain active.`
+      `Pyodide WebAssembly runtime could not be loaded (${reason}). Precomputed 22-check baseline, ` +
+        `5-bug examples, coupled loop, check presets, SHA-256 log, and SARIF 2.1.0 download remain active.`
     );
     return null;
   }
@@ -609,7 +738,11 @@ async function handleRunSingleGate() {
     }
     const payload = JSON.parse(resultStr);
     document.getElementById("pgSnippetCode").textContent = payload.python_snippet;
-    renderSingleGateResult(payload.report, "CPython 3.12 + NumPy (WASM)");
+    renderSingleGateResult(
+      payload.report,
+      "CPython 3.12 + NumPy (WASM)",
+      payload.physdeck_permalink
+    );
   } catch (err) {
     const errText = escapeHtml(err && err.message ? err.message : String(err));
     document.getElementById("pgResult").innerHTML =
@@ -768,6 +901,12 @@ function bindEvents() {
   document.getElementById("btnRunFailuresSuite").addEventListener("click", () => {
     handleRunDemoSuite("showcase_failures");
   });
+  const coupledBtn = document.getElementById("btnRunCoupledSuite");
+  if (coupledBtn !== null) {
+    coupledBtn.addEventListener("click", () => {
+      handleRunDemoSuite("coupled");
+    });
+  }
   document.getElementById("btnDownloadSarif").addEventListener("click", () => {
     handleDownloadSarif();
   });
@@ -814,6 +953,33 @@ function bindEvents() {
       }
     });
   }
+
+  const stackCodeEl = document.getElementById("stackRecipeCode");
+  const stackTabsEl = document.getElementById("stackTabs");
+  const copyStackBtn = document.getElementById("btnCopyStackRecipe");
+  if (stackCodeEl !== null) {
+    stackCodeEl.textContent = STACK_RECIPES.tesseract;
+  }
+  if (stackTabsEl !== null && stackCodeEl !== null) {
+    stackTabsEl.addEventListener("click", (ev) => {
+      const tab = ev.target.closest(".stack-tab");
+      if (tab === null) {
+        return;
+      }
+      const key = tab.getAttribute("data-stack") || "tesseract";
+      if (STACK_RECIPES[key]) {
+        stackCodeEl.textContent = STACK_RECIPES[key];
+      }
+      for (const el of stackTabsEl.querySelectorAll(".stack-tab")) {
+        el.classList.toggle("active", el === tab);
+      }
+    });
+  }
+  if (copyStackBtn !== null && stackCodeEl !== null) {
+    copyStackBtn.addEventListener("click", (ev) => {
+      copyTextWithFeedback(stackCodeEl.textContent || "", ev.currentTarget, "Copy snippet");
+    });
+  }
 }
 
 async function initInvariaNote() {
@@ -829,7 +995,7 @@ async function initInvariaNote() {
     const catalog = await catalogRes.json();
     const wheelManifest = wheelRes.ok
       ? await wheelRes.json()
-      : { wheel: "wheels/invaria-1.0.3-py3-none-any.whl", version: "1.0.3" };
+      : { wheel: "wheels/invaria-1.1.0-py3-none-any.whl", version: "1.1.0" };
 
     state.catalog = catalog;
     state.gatesByName = {};

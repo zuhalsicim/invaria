@@ -1,13 +1,19 @@
-"""Built-in 5-domain passing and silent-failure demonstration manifests for Invaria."""
+"""Built-in 6-domain 22-gate passing, silent-failure, and coupled demonstration suites."""
 
 from __future__ import annotations
 
+import time
+
+from invaria._vericore_bridge import check_frechet_consistency
+from invaria.adapters.cps import certify_polynomial_lyapunov
 from invaria.core.config import GateInvocationConfig, SuiteManifest
+from invaria.core.models import GateReport, SuiteReport, Verdict
+from invaria.core.runner import run_manifest
 
 
 def _build_passing_steps() -> tuple[GateInvocationConfig, ...]:
     return (
-        # Domain 1: Numerical Precision & Mixed-Precision Solvers
+        # Domain 1: Numerical Precision & Mixed-Precision Solvers (4 gates)
         GateInvocationConfig(
             id="precision_shifted_origin_fp32",
             gate="precision.float32_stagnation",
@@ -39,7 +45,16 @@ def _build_passing_steps() -> tuple[GateInvocationConfig, ...]:
                 "min_spearman_rho": 0.98,
             },
         ),
-        # Domain 2: Physical Conservation, 2000 Hz Verlet Stability & Degradation
+        GateInvocationConfig(
+            id="precision_reduction_order_stable",
+            gate="precision.reduction_determinism",
+            params={
+                "values": [0.25, 0.5, 0.75, 1.0, -0.5, 0.125, 0.375, 0.5],
+                "dtype": "float32",
+                "max_rel_drift": 1.0e-5,
+            },
+        ),
+        # Domain 2: Physical Conservation, Symplectic Rollouts, 2000 Hz Verlet & Drift (4 gates)
         GateInvocationConfig(
             id="physics_steady_heat_conservation",
             gate="physics.thermal_conservation",
@@ -86,7 +101,76 @@ def _build_passing_steps() -> tuple[GateInvocationConfig, ...]:
                 "max_eol_divergence_cycles": 10.0,
             },
         ),
-        # Domain 3: Biomolecular Structure, E(3) Symmetry & Medical Tomography
+        GateInvocationConfig(
+            id="physics_symplectic_shadow_hamiltonian",
+            gate="physics.symplectic_energy",
+            params={
+                "energies": [1.002, 1.000, 0.998, 1.000, 1.002, 1.000, 0.998, 1.000, 1.002],
+                "dt": 0.01,
+                "max_rel_drift": 0.01,
+                "max_secular_slope_per_step": 1.0e-4,
+            },
+        ),
+        # Domain 3: CAD Mesh Topology, OBB/Whitney Clearance, Wave Optics & Quantum CPTP (4 gates)
+        GateInvocationConfig(
+            id="geometry_closed_tetrahedron_manifold",
+            gate="geometry.manifold_watertight",
+            params={
+                "vertices": [
+                    [0.0, 0.0, 0.0],
+                    [1.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0],
+                    [0.0, 0.0, 1.0],
+                ],
+                "faces": [
+                    [0, 2, 1],
+                    [0, 1, 3],
+                    [0, 3, 2],
+                    [1, 2, 3],
+                ],
+                "expected_components": 1,
+            },
+        ),
+        GateInvocationConfig(
+            id="geometry_obb_and_whitney_peg_margin",
+            gate="geometry.oriented_aabb_clearance",
+            params={
+                "center": [0.0, 0.0, 0.0],
+                "half_extents": [0.03, 0.01, 0.02],
+                "rotation_matrix": [[0.8, -0.6, 0.0], [0.6, 0.8, 0.0], [0.0, 0.0, 1.0]],
+                "obstacle_center": [0.06, 0.06, 0.0],
+                "obstacle_half_extents": [0.02, 0.02, 0.02],
+                "min_clearance_m": 0.005,
+                "mu": 0.15,
+                "f1_n": 4.0,
+                "f2_n": 3.5,
+                "moment_nm": 0.01,
+                "peg_radius_m": 0.005,
+                "insertion_force_z_n": 10.0,
+            },
+        ),
+        GateInvocationConfig(
+            id="optics_angular_spectrum_nyquist",
+            gate="optics.nyquist_propagation",
+            params={
+                "wavelength_m": 532.0e-9,
+                "dx_m": 5.0e-6,
+                "grid_size": 256,
+                "propagation_z_m": 0.006,
+                "pad_factor": 1.0,
+                "propagator": "angular_spectrum",
+            },
+        ),
+        GateInvocationConfig(
+            id="quantum_cptp_density_positivity",
+            gate="quantum.cptp_trace_positivity",
+            params={
+                "rho_real": [[0.65, 0.25], [0.25, 0.35]],
+                "rho_imag": [[0.0, -0.10], [0.10, 0.0]],
+                "tol": 1.0e-6,
+            },
+        ),
+        # Domain 4: Biomolecular Structure, E(3) Symmetry & Medical Tomography (3 gates)
         GateInvocationConfig(
             id="bio_l_peptide_stereochemistry",
             gate="bio.structure_stereochemistry",
@@ -146,7 +230,7 @@ def _build_passing_steps() -> tuple[GateInvocationConfig, ...]:
                 "tau": 1.25,
             },
         ),
-        # Domain 4: Calibrated Release Statistics & Power Analysis
+        # Domain 5: Calibrated Release Statistics, Power Analysis & Tabular Leakage (4 gates)
         GateInvocationConfig(
             id="stats_paired_sign_tango_release",
             gate="stats.paired_release_gate",
@@ -189,7 +273,18 @@ def _build_passing_steps() -> tuple[GateInvocationConfig, ...]:
                 "target_power": 0.80,
             },
         ),
-        # Domain 5: Agent Sandbox Semantics, PII Masking & RAG/SQL Integrity
+        GateInvocationConfig(
+            id="stats_tabular_split_clean",
+            gate="stats.split_leakage",
+            params={
+                "X_train": [[0.1, 1.2], [0.5, -0.8], [-0.9, 0.3], [1.4, 0.7]],
+                "y_train": [0.0, 1.0, 0.0, 1.0],
+                "X_test": [[0.25, 0.9], [-0.4, -0.2]],
+                "near_dup_atol": 1.0e-8,
+                "max_leakage_fraction": 0.0,
+            },
+        ),
+        # Domain 6: Agent Sandbox Semantics, PII Masking & RAG/SQL Integrity (3 gates)
         GateInvocationConfig(
             id="safety_python_sandbox_parity",
             gate="safety.python_sandbox_diff",
@@ -251,7 +346,7 @@ def _build_passing_steps() -> tuple[GateInvocationConfig, ...]:
 
 
 def _build_showcase_failure_steps() -> tuple[GateInvocationConfig, ...]:
-    """Constructs the 5-domain 'when aggregate metrics pass and invariants break' audit suite."""
+    """Constructs the silent-failure 'when aggregate metrics pass and invariants break' suite."""
     return (
         GateInvocationConfig(
             id="silent_fp32_climate_stagnation",
@@ -324,12 +419,65 @@ def _build_showcase_failure_steps() -> tuple[GateInvocationConfig, ...]:
     )
 
 
+def _build_coupled_gate_steps() -> tuple[GateInvocationConfig, ...]:
+    return (
+        GateInvocationConfig(
+            id="coupled_symplectic_rollout",
+            gate="physics.symplectic_energy",
+            params={
+                "energies": [1.002, 1.000, 0.998, 1.000, 1.002, 1.000, 0.998, 1.000, 1.002],
+                "dt": 0.005,
+                "max_rel_drift": 0.01,
+                "max_secular_slope_per_step": 1.0e-4,
+            },
+        ),
+        GateInvocationConfig(
+            id="coupled_manifold_shell",
+            gate="geometry.manifold_watertight",
+            params={
+                "vertices": [
+                    [0.0, 0.0, 0.0],
+                    [1.0, 0.0, 0.0],
+                    [0.0, 1.0, 0.0],
+                    [0.0, 0.0, 1.0],
+                ],
+                "faces": [
+                    [0, 2, 1],
+                    [0, 1, 3],
+                    [0, 3, 2],
+                    [1, 2, 3],
+                ],
+                "expected_components": 1,
+            },
+        ),
+        GateInvocationConfig(
+            id="coupled_wave_optics_nyquist",
+            gate="optics.nyquist_propagation",
+            params={
+                "wavelength_m": 532.0e-9,
+                "dx_m": 5.0e-6,
+                "grid_size": 256,
+                "propagation_z_m": 0.006,
+            },
+        ),
+        GateInvocationConfig(
+            id="coupled_quantum_cptp_state",
+            gate="quantum.cptp_trace_positivity",
+            params={
+                "rho_real": [[0.65, 0.25], [0.25, 0.35]],
+                "rho_imag": [[0.0, -0.10], [0.10, 0.0]],
+                "tol": 1.0e-6,
+            },
+        ),
+    )
+
+
 def build_demo_manifest(mode: str = "passing") -> SuiteManifest:
-    """Builds a validated 5-domain demo SuiteManifest ('passing' or 'showcase_failures')."""
+    """Builds a validated demo SuiteManifest ('passing', 'showcase_failures', or 'coupled')."""
     normalized = mode.strip().lower()
     if normalized == "passing":
         return SuiteManifest(
-            suite_name="invaria-5-domain-passing-baseline",
+            suite_name="invaria-6-domain-passing-baseline",
             tenant_id="default",
             steps=_build_passing_steps(),
         )
@@ -339,4 +487,103 @@ def build_demo_manifest(mode: str = "passing") -> SuiteManifest:
             tenant_id="default",
             steps=_build_showcase_failure_steps(),
         )
-    raise ValueError(f"Unsupported demo mode '{mode}'. Expected 'passing' or 'showcase_failures'.")
+    if normalized == "coupled":
+        return SuiteManifest(
+            suite_name="invaria-coupled-vericore-physdeck-showcase",
+            tenant_id="default",
+            steps=_build_coupled_gate_steps(),
+        )
+    raise ValueError(
+        f"Unsupported demo mode '{mode}'. Expected 'passing', 'showcase_failures', or 'coupled'."
+    )
+
+
+def run_demo_suite(
+    mode: str = "passing",
+    *,
+    tenant_id: str = "default",
+    run_id: str | None = None,
+) -> SuiteReport:
+    """Execute 'passing', 'showcase_failures', or closed-loop 'coupled' verification showcase."""
+    normalized = mode.strip().lower()
+    manifest = build_demo_manifest(normalized).model_copy(update={"tenant_id": tenant_id})
+    base_suite = run_manifest(manifest, run_id=run_id)
+    if normalized != "coupled":
+        return base_suite
+
+    t0 = time.perf_counter()
+    lyap = certify_polynomial_lyapunov(
+        [[2, 1], [1, 3]],
+        [[4, 1], [1, 2]],
+        system_name="CoupledDampedOscillator",
+        require_strict_v=True,
+        require_strict_neg_vdot=True,
+    )
+    lean4_proof = lyap.emit_lean4()
+    frechet = check_frechet_consistency(
+        (0.60, 0.80),
+        (0.70, 0.90),
+        p_ab=(0.35, 0.65),
+    )
+    bridge_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+
+    vericore_ok = lyap.verified and frechet.consistent and "sorry" not in lean4_proof
+    vericore_report = GateReport(
+        gate_name="vericore.exact_rational_sos_frechet",
+        domain="physics_sim",
+        verdict=Verdict.PASS if vericore_ok else Verdict.FAIL,
+        summary=(
+            f"Exact rational LDL^T SOS (Lean 4 lines={len(lean4_proof.splitlines())}) "
+            f"and Frechet-Boole interval consistency verified ({lyap.v_ldlt.backend})."
+        ),
+        metrics={
+            "lyapunov_verified": lyap.verified,
+            "asymptotically_stable": lyap.asymptotically_stable,
+            "lean4_certificate_lines": len(lean4_proof.splitlines()),
+            "frechet_consistent": frechet.consistent,
+            "vericore_backend": lyap.v_ldlt.backend,
+        },
+        duration_ms=bridge_ms,
+    )
+
+    t1 = time.perf_counter()
+    interim_gates = (*base_suite.gates, vericore_report)
+    interim_suite = base_suite.model_copy(
+        update={
+            "gates": interim_gates,
+            "verdict": SuiteReport.aggregate_verdict(interim_gates),
+        }
+    )
+    trace_payload = interim_suite.to_physdeck_trace()
+    permalink = interim_suite.to_physdeck_permalink()
+    trace_ms = round((time.perf_counter() - t1) * 1000.0, 3)
+
+    trace_ok = (
+        trace_payload.get("schema") == "physdeck.trace.v1"
+        and len(trace_payload.get("frames", [])) == len(interim_gates)
+        and "#trace=" in permalink
+    )
+    physdeck_report = GateReport(
+        gate_name="physdeck.trace_v1_export",
+        domain="physics_sim",
+        verdict=Verdict.PASS if trace_ok else Verdict.FAIL,
+        summary=(
+            f"Exported physdeck.trace.v1 bundle ({len(trace_payload['frames'])} frames, "
+            f"permalink_chars={len(permalink)})."
+        ),
+        metrics={
+            "schema": str(trace_payload["schema"]),
+            "frame_count": len(trace_payload["frames"]),
+            "permalink_chars": len(permalink),
+        },
+        duration_ms=trace_ms,
+    )
+
+    all_gates = (*interim_gates, physdeck_report)
+    return base_suite.model_copy(
+        update={
+            "gates": all_gates,
+            "verdict": SuiteReport.aggregate_verdict(all_gates),
+            "total_duration_ms": round(base_suite.total_duration_ms + bridge_ms + trace_ms, 3),
+        }
+    )
