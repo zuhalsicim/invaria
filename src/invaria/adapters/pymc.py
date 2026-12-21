@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """PyMC / ArviZ / CausalPy MCMC diagnostics, Frechet consistency, and PyTensor rewrite parity."""
 
 from __future__ import annotations

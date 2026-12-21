@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Cyber-physical polynomial SOS Lyapunov certificates with constructive Lean 4 export."""
 
 from __future__ import annotations

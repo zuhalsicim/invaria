@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Pure typed JSON-RPC 2.0 MCP server exposing Invaria gates and suites over stdio."""
 
 from __future__ import annotations

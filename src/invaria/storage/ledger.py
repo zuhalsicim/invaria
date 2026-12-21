@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Tamper-evident SHA-256 hash-chained audit ledger with strict tenant isolation."""
 
 from __future__ import annotations

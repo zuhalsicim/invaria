@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Declarative TOML and dict manifest configuration loader for Invaria suites."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Astera ecosystem adapters: Ringtest evals, WarpCraft worlds, and Polytope Bio batches."""
 
 from __future__ import annotations

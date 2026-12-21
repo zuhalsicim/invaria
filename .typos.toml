@@ -1,0 +1,28 @@
+[files]
+extend-exclude = [
+    "uv.lock",
+    "web/dist/**",
+    "dist/**",
+    "build/**",
+]
+
+[default.extend-words]
+Babuska = "Babuska"
+babuska = "babuska"
+Frechet = "Frechet"
+frechet = "frechet"
+Morozov = "Morozov"
+morozov = "morozov"
+Krylov = "Krylov"
+krylov = "krylov"
+arviz = "arviz"
+ArviZ = "ArviZ"
+fpr = "fpr"
+FPR = "FPR"
+tpr = "tpr"
+TPR = "TPR"
+numer = "numer"
+dout = "dout"
+yout = "yout"
+nd = "nd"
+ba = "ba"

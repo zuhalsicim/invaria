@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """UK AISI Inspect AI paired evaluation log auditor and Lean 4 paranoia submission scanner."""
 
 from __future__ import annotations

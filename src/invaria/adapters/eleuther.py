@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """EleutherAI lm-eval paired Clopper-Pearson/Tango comparison and SAE AuxK gradient audit."""
 
 from __future__ import annotations

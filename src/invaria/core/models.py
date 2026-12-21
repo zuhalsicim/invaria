@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Immutable verification models and JSON, Markdown, SARIF 2.1.0, and PhysDeckTrace v1 exports."""
 
 from __future__ import annotations
@@ -12,7 +14,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-INVARIA_VERSION = "1.1.1"
+INVARIA_VERSION = "1.2.0"
 
 _DEFAULT_PHYSDECK_URL = "https://zuhalsicimkaradavut.com/physdeck/"
 

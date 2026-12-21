@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Direct Python adapter into VeriCore's 10 Lean-verified safe Rust engines (C11 FFI or CLI)."""
 
 from __future__ import annotations

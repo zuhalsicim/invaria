@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   verify:
-    name: Lint, Typecheck, Test & Web Bundle (Python ${{ matrix.python-version }})
+    name: Lint, Typecheck, Test, Examples & Web Bundle (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -18,18 +18,29 @@ jobs:
         python-version: ["3.11", "3.12"]
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check spelling with typos
+        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           cache: "pip"
 
-      - name: Install package and development dependencies
+      - name: Install package, development dependencies, and zizmor
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev]" zizmor
+
+      - name: Verify Apache-2.0 SPDX headers and LF line endings
+        run: python scripts/check_spdx.py
+
+      - name: Audit GitHub Actions workflows with zizmor
+        run: zizmor .github/workflows
 
       - name: Run Ruff linter
         run: ruff check .
@@ -37,18 +48,28 @@ jobs:
       - name: Check Ruff formatting
         run: ruff format --check .
 
-      - name: Run strict Mypy typecheck
-        run: mypy src
+      - name: Run strict Mypy typecheck across src, tests, examples, benchmarks, and scripts
+        run: mypy --strict src tests examples benchmarks scripts
+
+      - name: Run Pytest verification suite
+        run: pytest -v
+
+      - name: Run all standalone Python examples
+        run: |
+          for example_script in examples/*.py; do
+            echo "Running ${example_script}"
+            python "${example_script}"
+          done
+
+      - name: Run 22-gate deterministic latency benchmark
+        run: python benchmarks/bench_gates.py
 
       - name: Build static Pyodide WASM web bundle
         run: |
           python scripts/build_web.py
-          ls web/dist/wheels/invaria-*.whl >/dev/null
+          ls web/dist/wheels/invaria-1.2.0-py3-none-any.whl >/dev/null
           test -f web/dist/catalog.json
           test -f web/dist/index.html
-
-      - name: Run Pytest verification suite
-        run: pytest -v
 
       - name: End-to-end CLI SARIF 2.1.0 smoke check
         run: |
@@ -61,10 +82,12 @@ jobs:
     if: ${{ github.event_name == 'pull_request' && !github.event.repository.private }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Review dependency changes
-        uses: actions/dependency-review-action@v5
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
 
   deploy:
     name: Deploy Static Web Note to GitHub Pages
@@ -83,10 +106,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
           cache: "pip"
@@ -98,10 +123,10 @@ jobs:
           python scripts/build_web.py
 
       - name: Upload GitHub Pages artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: web/dist
 
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Build the static Invaria Pyodide WebAssembly web bundle into web/dist/."""
 
 from __future__ import annotations
@@ -57,6 +59,7 @@ def _write_lf_json(path: Path, payload: Any) -> None:
 
 def _build_pure_python_wheel(repo_root: Path, wheels_dir: Path) -> Path:
     wheels_dir.mkdir(parents=True, exist_ok=True)
+    build_dir = repo_root / "build"
     cmd = [
         sys.executable,
         "-m",
@@ -66,13 +69,17 @@ def _build_pure_python_wheel(repo_root: Path, wheels_dir: Path) -> Path:
         "--outdir",
         str(wheels_dir),
     ]
-    proc = subprocess.run(
-        cmd,
-        cwd=str(repo_root),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    finally:
+        if build_dir.exists():
+            shutil.rmtree(build_dir, ignore_errors=True)
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip()
         raise RuntimeError(f"Wheel build failed (exit {proc.returncode}): {detail}")

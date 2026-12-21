@@ -1,3 +1,5 @@
+-- Copyright 2026 Zuhal Karadavut
+-- SPDX-License-Identifier: Apache-2.0
 -- Production PostgreSQL 16 Multi-Tenant Tamper-Evident Audit Ledger Schema
 -- Unifies tenant-guard (PostgreSQL RLS) and verified-bio-ledger (SHA-256 hash chaining).
 

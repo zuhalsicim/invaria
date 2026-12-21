@@ -1,27 +1,69 @@
 # Invaria
 
-Invaria is a Python and NumPy package of 22 deterministic checks across 6 domains, plus zero-dependency duck-typed ecosystem adapters and an exact rational SOS/Frechet bridge, for numerical, physical, geometric, optical, quantum, stereochemical, statistical, and SQL or sandbox failures that stay hidden when aggregate metrics pass. A solver or quantized model can post low root-mean-square error while losing small state updates to float32 rounding, violating heat or Hamiltonian energy conservation, dropping CAD sub-meshes, aliasing Fresnel phase chirps, emitting negative density-matrix eigenvalues, flipping L-amino acid chirality, or marking a 20-question evaluation green without enough statistical power.
+Invaria is a lightweight Python and NumPy verification library (`numpy`, `pydantic`, and `PyYAML` only) that catches silent numerical, physical, geometric, optical, quantum, stereochemical, statistical, and SQL or sandbox failures that stay hidden when aggregate metrics pass. A solver, surrogate, or evaluation run can post low root-mean-square error while losing sub-ULP float32 state increments, violating heat or Hamiltonian conservation, dropping CAD sub-meshes, flipping L-amino acid chirality, or marking a small benchmark green without statistical power.
 
-- Interactive note (runs CPython 3.12 and NumPy in WebAssembly): https://zuhalsicimkaradavut.com/invaria/
+- Interactive browser studio (runs CPython 3.12 and NumPy in WebAssembly): https://zuhalsicimkaradavut.com/invaria/
 - Hugging Face Space mirror: https://huggingface.co/spaces/ZuhalSicim/invaria
-- Python wheel (`v1.1.1` on GitHub Releases): https://github.com/zuhalsicim/invaria/releases/tag/v1.1.1
+- Pure-Python wheel (`v1.2.0` on GitHub Releases): https://github.com/zuhalsicim/invaria/releases/tag/v1.2.0
 - Companion Zenodo note: https://doi.org/10.5281/zenodo.24952062
 
-## Try in 10 seconds
+```bash
+pip install https://github.com/zuhalsicim/invaria/releases/download/v1.2.0/invaria-1.2.0-py3-none-any.whl
+invaria demo --mode coupled
+```
 
-1. **Zero install in your browser:** open https://zuhalsicimkaradavut.com/invaria/ to run all 22 checks in CPython 3.12 WebAssembly and inspect failure traces visually in PhysDeck (`#trace=`).
-2. **One-line pure-Python wheel (`numpy`, `pydantic`, `PyYAML` only):**
-   ```bash
-   pip install https://github.com/zuhalsicim/invaria/releases/download/v1.1.1/invaria-1.1.1-py3-none-any.whl
-   invaria demo --mode coupled
-   ```
-3. **Drop into PyTorch, JAX, Warp, PyMC, or Apache Arrow without extra dependencies:**
-   ```python
-   import invaria
+## Where teams use Invaria
 
-   report = invaria.check("precision.float32_stagnation", base_offset=288.15)
-   print(report.verdict.value, report.to_physdeck_permalink())
-   ```
+1. **Catching silent float32 and quantized surrogate failures before long cluster runs:** Audit mixed-precision PDE stencils, Krylov solvers, neural thermal surrogates, 2000 Hz Verlet structural graphs, and symplectic rollouts for sub-ULP stagnation, non-associative reduction drift, boundary flux breaches, and secular energy drift before committing multi-day compute budgets.
+2. **Auditing differentiable-physics custom `JVP`/`VJP` adjoints and Bayesian MCMC diagnostics:** Verify step-size-free bilinear adjoint duality `<JVP(v), u> = <v, VJP(u)>` across differentiable solver stages (separating transpose bugs from C0 kinks) and check `arviz.InferenceData` or `xarray.DataTree` chains for NUTS divergences, `E-BFMI < 0.30`, omitted observation noise, and exact rational Frechet-Boole interval bounds.
+3. **Preventing underpowered AI and ML evaluation releases:** Replace noisy unpaired accuracy deltas with exact binomial sign tests, Tango paired confidence intervals, trinomial sample-size power bounds, Rogan-Gladen imperfect-judge bias correction, Kish cluster design effects (`DEFF`), and canonical SHA-256 train-to-test split-leakage checks.
+4. **Gating CAD meshes, protein stereochemistry, wave optics, and SQL or sandbox parity in CI:** Check half-edge watertight topology, 15-axis OBB clearance, Whitney peg-insertion jamming margins, FFT Nyquist phase-chirp limits, quantum density-matrix positivity, L-peptide chirality, restricted Python sandbox semantics (`-0.0`, `NaN`, `bool` versus `int`), PII placeholder roundtrips, and read-only SQLite execution parity on every pull request.
+
+## How Invaria compares to existing tools
+
+| Capability | `pytest.approx` and scalar RMSE thresholds | Tabular schema validators (`Pandera`, `Great Expectations`) | Framework-locked ML evaluation harnesses | Binary pass/fail test runners | Invaria (`v1.2.0`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Catches sub-ULP float32 stagnation, conservation breaches, and rank collapse when RMSE passes | No | No | No | No | Yes (22 domain invariants) |
+| Zero-dependency duck-typed ingestion for PyTorch, JAX, Warp DLPack, Array API, `xarray`, and Arrow PyCapsule | Manual NumPy conversion | DataFrame-centric | Locks heavy runtime stack | N/A | Yes (`numpy`, `pydantic`, `PyYAML` only) |
+| Four calibrated outcomes (`PASS`, `HOLD`, `INSUFFICIENT_POWER`, `FAIL`) | Binary assertion | Binary schema error | Summary table without power gate | Binary exit status | Yes (separates rescued and underpowered runs) |
+| Exact rational `L D L^T` sum-of-squares certificates to Lean 4 and `physdeck.trace.v1` permalinks | No | No | No | No | Yes (`invaria.adapters.cps` and VeriCore C11 FFI) |
+| Runs identically in CPython CLI, GitHub Actions SARIF 2.1.0, MCP `stdio`, and browser WebAssembly | Local Python only | Server or local Python | Server Python | Local or CI | Yes (pure-Python wheel + Pyodide studio) |
+
+## Drop into PyTorch, JAX, Warp, PyMC, Apache Arrow, or GitHub Actions in 3 lines
+
+### Python tensors and Arrow columns (`invaria.check`)
+
+Pass Python lists, NumPy arrays, PyTorch CUDA tensors, JAX or NVIDIA Warp DLPack buffers, Python Array API tensors, `xarray.DataArray`, or Apache Arrow PyCapsule (`__arrow_c_array__`) columns directly without installing extra adapter packages:
+
+```python
+import invaria
+
+report = invaria.check("precision.float32_stagnation", base_offset=288.15)
+print(report.verdict.value, report.to_physdeck_permalink())
+```
+
+### Differentiable simulators and Bayesian posteriors (`invaria.adapters`)
+
+```python
+from invaria.adapters.cps import certify_polynomial_lyapunov
+from invaria.adapters.pymc import audit_inference_data
+from invaria.adapters.tesseract import audit_tesseract_pipeline
+
+adj_report = audit_tesseract_pipeline(stages=[flux_stage], x0=state_f64)
+mcmc_report = audit_inference_data(idata)
+lyap_cert = certify_polynomial_lyapunov([[2, 1], [1, 3]], [[4, 1], [1, 2]])
+```
+
+### GitHub Actions (SARIF 2.1.0)
+
+```yaml
+- name: Run Invaria checks
+  uses: zuhalsicim/invaria@v1.2.0
+  with:
+    manifest: examples/invaria.toml
+    format: sarif
+    sarif-output: invaria-results.sarif
+```
 
 ## Twenty-two checks across six domains
 
@@ -50,48 +92,52 @@ Invaria is a Python and NumPy package of 22 deterministic checks across 6 domain
 | **Sandbox & SQL Parity** | `safety.pii_masking_roundtrip` | Redaction pipelines leak raw PII into prompts or lose `[PII_*]` placeholders during model roundtrips. | Checks masked prompts for literal and pattern PII leaks and measures placeholder retention in model outputs. |
 | **Sandbox & SQL Parity** | `safety.rag_sql_integrity` | Fixed-window chunkers separate Markdown table rows from headers, or compressed text-to-SQL models shift boundary predicates (`>` versus `>=`). | Audits pipe-table chunks for missing headers and compares read-only SQLite result sets between reference and candidate SQL queries. |
 
-## Four outcomes instead of binary pass or fail
+## Four outcomes
 
 - `PASS` (CLI exit `0`): the measured invariant holds within configured tolerances.
 - `HOLD` (CLI exit `2`): a borderline practical effect size appeared, a C0 kink was localized, or a runtime fallback to an exact solver repaired a surrogate conservation breach.
 - `INSUFFICIENT_POWER` (CLI exit `2`): the paired sample size, rollout window, or Freivalds sample count is too small to rule out the target failure rate.
 - `FAIL` (CLI exit `2`): the invariant failed, with measured drift, the violated threshold, and a concrete fix note.
 
-## Install and Python usage
-
- Core dependencies are strictly limited to `numpy`, `pydantic`, and `PyYAML`. All tensor, tabular, and evaluation framework integrations use `typing.Protocol` duck-typing and zero-copy buffer inspection:
-
-```bash
-pip install https://github.com/zuhalsicim/invaria/releases/download/v1.1.1/invaria-1.1.1-py3-none-any.whl
-
-# Local editable install with FastAPI, PostgreSQL, and test dependencies
-pip install -e ".[dev,api,postgres]"
-```
-
-Pass Python lists, NumPy arrays, PyTorch GPU tensors (`.detach().cpu()`), DLPack arrays (`wp.array`, `jax.Array`), Python Array API (`__array_namespace__`) objects, `xarray.DataArray`, or Apache Arrow PyCapsule (`__arrow_c_array__`) columns directly into `invaria.check(...)`, and export any `GateReport` or `SuiteReport` to `physdeck.trace.v1`:
-
-```python
-import invaria
-
-report = invaria.check("precision.float32_stagnation", base_offset=288.15)
-print(report.verdict.value, report.summary)
-
-trace = report.to_physdeck_trace("trace.json")
-permalink = report.to_physdeck_permalink()
-```
-
-### Ecosystem adapters and exact rational certificates (`invaria.adapters`)
+## Ecosystem adapters (`invaria.adapters`)
 
 - `invaria.adapters.tesseract`: `audit_tesseract_pipeline` checks `eps`-free bilinear adjoint duality `<JVP(v), u> = <v, VJP(u)>`, distinguishes broken custom VJPs from C0 kinks and float32 stagnation via Richardson central differences, and localizes faulty stages.
 - `invaria.adapters.cps`: `certify_polynomial_lyapunov` runs square-root-free exact rational `L D L^T` sum-of-squares decomposition, emitting a constructive zero-`sorry` Lean 4 proof via `.emit_lean4()` or an exact rational counterexample witness via `.to_physdeck_trace()`.
-- `invaria.adapters.pymc`: `audit_inference_data` (duck-typing `arviz.InferenceData` and `xarray.DataTree` for NUTS divergences, `E-BFMI < 0.3`, `mu` vs `posterior_predictive` observation-noise omission, and Frechet-Boole posterior consistency) and `audit_pytensor_rewrite`.
+- `invaria.adapters.pymc`: `audit_inference_data` (duck-typing `arviz.InferenceData` and `xarray.DataTree` for NUTS divergences, `E-BFMI < 0.3`, `mu` versus `posterior_predictive` observation-noise omission, and Frechet-Boole posterior consistency) and `audit_pytensor_rewrite`.
 - `invaria.adapters.inspect_ai`: `audit_eval_pair` for paired evaluation logs and `audit_lean_submission` scanning comment-stripped `.lean` sources for `sorry`, `native_decide`, `@[extern]`, `@[implemented_by]`, `@[csimp]`, `ofReduceBool`, and `trustCompiler`.
-- `invaria.adapters.eleuther`: `compare_lm_eval_samples` (exact Clopper-Pearson + Tango paired CIs without `0%`/`100%` zero-stderr collapse) and `audit_sae_forward_backward` (detached `AuxK` encoder gradients and non-power-of-two TopK masks).
+- `invaria.adapters.eleuther`: `compare_lm_eval_samples` (exact Clopper-Pearson and Tango paired CIs without `0%`/`100%` zero-stderr collapse) and `audit_sae_forward_backward` (detached `AuxK` encoder gradients and non-power-of-two TopK masks).
 - `invaria.adapters.fp_witness`: `audit_prover_witness` checking BF16/FP32 ULP distance, reduction sum parity, and exact `2^-k` Freivalds soundness bounds.
-- `invaria.adapters.genesis` & `invaria.adapters.astera`: `audit_rollout`, `audit_ringtest_eval`, `audit_world_rollout`, and `audit_bio_design_batch`.
-- `invaria.adapters.verifiers`: `make_finite_reward` (guaranteed-finite `[0.0, 1.0]` `NaN`-proof RL reward wrapper), `audit_arc_replay` (frame-0 contiguous SHA-256 chain check), and `log_to_trackio`.
+- `invaria.adapters.genesis` and `invaria.adapters.astera`: `audit_rollout`, `audit_ringtest_eval`, `audit_world_rollout`, and `audit_bio_design_batch`.
+- `invaria.adapters.verifiers` and `invaria.adapters.vericore`: `make_finite_reward` (guaranteed-finite `[0.0, 1.0]` `NaN`-proof RL reward wrapper), `audit_arc_replay` (frame-0 contiguous SHA-256 chain check), `log_to_trackio`, `audit_gpu_suballoc`, and `run_vericore_pipeline`.
 
-## Command-line interface
+## Package architecture (`src/invaria/*`)
+
+```text
+src/invaria/
+  core/
+    array_io.py             Zero-copy Array API, DLPack, PyTorch, xarray, and Arrow PyCapsule coercion
+    config.py               Pydantic v2 SuiteManifest and TOML parser
+    models.py               Verdict, Finding, GateReport, SuiteReport, SARIF 2.1.0, and PhysDeckTrace v1
+    registry.py             Extensible @register_gate decorator and fuzzy resolver
+    runner.py               Crash-atomic O(1) JSONL checkpointed manifest runner
+    catalog/                Per-domain plain-English specs, fixtures, and Python/TOML snippet renderers
+  packs/
+    precision/              stagnation, krylov, quantization, reduction
+    physics_sim/            thermal, jbeam, degradation, symplectic
+    geometry_quantum/       manifold, obb_clearance, optics, quantum
+    bio_imaging/            stereochemistry, equivariance, tomography
+    stats_eval/             paired_gate, judge_cluster, sample_power, split_leakage
+    agent_data_safety/      sandbox_diff, pii_masking, rag_sql
+  adapters/                 10 zero-dependency duck-typed framework and certificate adapters
+  _vericore_bridge.py       Exact rational Frechet-Boole and LDL^T SOS kernel + VeriCore C11 FFI/CLI
+  api/                      FastAPI routes, Prometheus metrics, W3C traceparent, and local HTML UI
+  mcp/                      JSON-RPC 2.0 Model Context Protocol stdio server
+  storage/                  Tamper-evident SHA-256 hash-chained SQLite WAL and PostgreSQL 16 RLS ledger
+```
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the four-outcome state diagram, protocol coercion rules, C11 FFI bridge details, and steps to register a custom domain gate.
+
+## CLI, MCP server, and RLS audit ledger
 
 ```bash
 # Generate a commented invaria.toml manifest (minimal = 6 checks, full = all 22 checks)
@@ -112,42 +158,24 @@ invaria run invaria.toml --format sarif --output invaria.sarif
 # Run a local self-check across all 22 checks, checkpoint recovery, and SQLite hash chaining
 invaria doctor
 
+# Expose list_gates, explain_gate, run_gate, run_demo_suite, and audit_manifest_toml over MCP stdio
+invaria mcp
+
 # Start the local FastAPI web interface and REST API
 invaria serve --host 127.0.0.1 --port 8000
 ```
 
-## MCP server, GitHub Action, and SHA-256 run log
+Each recorded suite run stores `prev_hash` and `entry_hash = sha256(prev_hash | tenant_id | run_id | canonical_report_json)` so out-of-band edits to stored rows fail `ledger.verify_chain(tenant_id)`. Local runs use SQLite in WAL mode; multi-tenant server deployments use `sql/001_audit_ledger_rls.sql` on PostgreSQL 16 with `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` scoped to `current_setting('app.tenant_id', true)`.
 
-### MCP server (`stdio`)
-
-Expose `list_gates`, `explain_gate`, `run_gate`, `run_demo_suite`, and `audit_manifest_toml` over JSON-RPC 2.0 standard input/output:
+## Runnable examples and benchmarks
 
 ```bash
-invaria mcp
-```
-
-### GitHub Action (SARIF 2.1.0)
-
-```yaml
-- name: Run Invaria checks
-  uses: zuhalsicim/invaria@v1.1.1
-  with:
-    manifest: examples/invaria.toml
-    format: sarif
-    sarif-output: invaria-results.sarif
-```
-
-### Hash-chained run log and PostgreSQL Row-Level Security
-
-Each recorded suite run stores `prev_hash` and `entry_hash = sha256(prev_hash | tenant_id | run_id | canonical_report_json)` so out-of-band edits to stored rows fail `ledger.verify_chain(tenant_id)`. Local runs use SQLite in WAL mode. For multi-tenant server deployments, `sql/001_audit_ledger_rls.sql` defines a PostgreSQL 16 table with `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` scoped to `current_setting('app.tenant_id', true)`.
-
-## Building the static WebAssembly note locally
-
-`scripts/build_web.py` builds the pure-Python wheel, precomputes passing, failure, and coupled outputs for all 22 checks into `web/dist/catalog.json`, and copies the static HTML, CSS, and Pyodide loader into `web/dist/`:
-
-```bash
-python scripts/build_web.py
-python -m http.server 8080 --directory web/dist
+python examples/01_quickstart_precision_and_physics.py
+python examples/02_zero_copy_array_and_arrow_ingestion.py
+python examples/03_tesseract_adjoint_jvp_vjp_audit.py
+python examples/04_pymc_and_paired_eval_power.py
+python examples/05_coupled_lyapunov_to_lean4_and_physdeck.py
+python benchmarks/bench_gates.py
 ```
 
 ## Scope and limits
@@ -159,14 +187,14 @@ python -m http.server 8080 --directory web/dist
 ## Development checks
 
 ```bash
+python scripts/check_spdx.py
 ruff check .
 ruff format --check .
-mypy src
-mypy --strict scripts/build_web.py
+mypy --strict src tests examples benchmarks scripts
 python scripts/build_web.py
 pytest -v
 ```
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

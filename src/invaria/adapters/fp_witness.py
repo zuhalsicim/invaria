@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """SASH zk-inference-prover BF16/FP32 ULP witness parity and Freivalds soundness audit."""
 
 from __future__ import annotations

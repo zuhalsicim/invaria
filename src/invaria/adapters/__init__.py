@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Duck-typed ecosystem adapters for scientific simulators, Bayesian/ML evals, and Lean 4."""
 
 from invaria.adapters import (

@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Prime Intellect NaN-proof RL rewards, ARC-AGI-3 replay chain audit, and HF Trackio logger."""
 
 from __future__ import annotations

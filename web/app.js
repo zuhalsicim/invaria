@@ -1,3 +1,5 @@
+// Copyright 2026 Zuhal Karadavut
+// SPDX-License-Identifier: Apache-2.0
 "use strict";
 
 const PYODIDE_CDN_BASE = "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/";
@@ -239,7 +241,7 @@ function buildFallbackPhysdeckPermalink(reportObj) {
   const tracePayload = {
     schema: "physdeck.trace.v1",
     source: "invaria",
-    version: "1.1.1",
+    version: "1.2.0",
     title: isSuite
       ? `Invaria Suite: ${gateName} (${verdict})`
       : `Invaria Check: ${gateName} (${verdict})`,
@@ -670,7 +672,7 @@ async function bootPyodideKernel(wheelManifest) {
       pyodide.loadPackage(["numpy", "pydantic", "pyyaml", "sqlite3", "micropip"]),
     ]);
 
-    const wheelFilename = wheelManifest.wheel.split("/").pop() || "invaria-1.1.1-py3-none-any.whl";
+    const wheelFilename = wheelManifest.wheel.split("/").pop() || "invaria-1.2.0-py3-none-any.whl";
     const emfsWheelPath = `/tmp/${wheelFilename}`;
     pyodide.FS.writeFile(emfsWheelPath, new Uint8Array(wheelBuf));
 
@@ -1039,7 +1041,7 @@ async function initInvariaNote() {
     const catalog = await catalogRes.json();
     const wheelManifest = wheelRes.ok
       ? await wheelRes.json()
-      : { wheel: "wheels/invaria-1.1.1-py3-none-any.whl", version: "1.1.1" };
+      : { wheel: "wheels/invaria-1.2.0-py3-none-any.whl", version: "1.2.0" };
 
     state.catalog = catalog;
     state.gatesByName = {};

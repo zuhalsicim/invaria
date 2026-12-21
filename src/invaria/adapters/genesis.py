@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Genesis AI physics rollout verifier (symplectic energy, mesh tunneling, and contact adjoints)."""
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Crash-resumable suite execution engine with O(1) fsynced JSONL checkpointing."""
 
 from __future__ import annotations

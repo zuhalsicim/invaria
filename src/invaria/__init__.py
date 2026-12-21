@@ -1,3 +1,5 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
 """Invaria: Python checks for silent numerical, physical, geometric, and statistical bugs."""
 
 from __future__ import annotations
