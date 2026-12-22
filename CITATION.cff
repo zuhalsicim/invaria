@@ -8,7 +8,6 @@ authors:
     orcid: "https://orcid.org/0009-0008-0228-3282"
 version: "1.2.0"
 date-released: "2026-12-21"
-doi: "10.5281/zenodo.24952062"
 license: Apache-2.0
 url: "https://zuhalsicimkaradavut.com/invaria/"
 repository-code: "https://github.com/zuhalsicim/invaria"
@@ -20,3 +19,12 @@ keywords:
   - formal-verification
   - lean4
   - statistical-power
+references:
+  - type: article
+    title: "When Aggregate Metrics Pass and Physics Breaks: Silent Numerical and Invariant Failures Across Five Scientific ML Domains"
+    authors:
+      - family-names: Karadavut
+        given-names: Zuhal
+        orcid: "https://orcid.org/0009-0008-0228-3282"
+    doi: "10.5281/zenodo.24952062"
+    year: 2026
