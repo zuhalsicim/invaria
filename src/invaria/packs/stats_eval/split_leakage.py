@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import hashlib
+import itertools
 import math
 from pathlib import Path
 from typing import Any
@@ -182,11 +183,20 @@ def gate_split_leakage(params: dict[str, Any], base_dir: Path) -> GateReport:
     near_dup_test_rows = 0
     use_pairwise = (n_train * n_test) <= 50_000
     grid_buckets: dict[tuple[int, ...], list[int]] = {}
+    bucket_rows: dict[tuple[int, ...], np.ndarray] = {}
+    key_dims: list[int] = []
     if not use_pairwise and near_dup_atol > 0.0:
         inv_cell = 1.0 / (2.0 * near_dup_atol)
+        # Key on up to 4 coordinates, taking those with the most distinct training values so that
+        # constant or categorical columns do not crowd the rows into a few buckets
+        sorted_cols = np.sort(x_train, axis=0)
+        n_distinct = np.count_nonzero(sorted_cols[1:] != sorted_cols[:-1], axis=0)
+        key_dims = np.argsort(-n_distinct, kind="stable")[:4].tolist()
         for tr_idx in range(n_train):
-            key = tuple(int(math.floor(float(v) * inv_cell)) for v in x_train[tr_idx])
+            key = tuple(int(math.floor(float(v) * inv_cell)) for v in x_train[tr_idx, key_dims])
             grid_buckets.setdefault(key, []).append(tr_idx)
+        # Copy each bucket's rows out once here, not again for every test row that visits it
+        bucket_rows = {key: x_train[rows] for key, rows in grid_buckets.items()}
 
     for te_idx in range(n_test):
         row_te = x_test[te_idx]
@@ -201,15 +211,18 @@ def gate_split_leakage(params: dict[str, Any], base_dir: Path) -> GateReport:
                     near_dup_test_rows += 1
             else:
                 inv_cell = 1.0 / (2.0 * near_dup_atol)
-                base_key = [int(math.floor(float(v) * inv_cell)) for v in row_te]
-                # Check exact bucket and +/-1 neighbor along first 4 coordinates
-                matched = False
-                for cand_idx in grid_buckets.get(tuple(base_key), ()):
-                    if float(np.max(np.abs(x_train[cand_idx] - row_te))) <= near_dup_atol:
-                        matched = True
+                base_key = [int(math.floor(float(v) * inv_cell)) for v in row_te[key_dims]]
+                # Cells are 2 * near_dup_atol wide, so a near-duplicate lies at most one cell away
+                # along each key coordinate: check all 3**len(key_dims) buckets around the row and
+                # confirm candidates on every coordinate
+                for near_key in itertools.product(*((c - 1, c, c + 1) for c in base_key)):
+                    cand_rows = bucket_rows.get(near_key)
+                    if cand_rows is None:
+                        continue
+                    linf = np.max(np.abs(cand_rows - row_te), axis=1)
+                    if bool(np.any(linf <= near_dup_atol)):
+                        near_dup_test_rows += 1
                         break
-                if matched:
-                    near_dup_test_rows += 1
 
     leakage_fraction = near_dup_test_rows / n_test
     if leakage_fraction > max_leakage_fraction:

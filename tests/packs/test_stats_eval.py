@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 import invaria
@@ -215,6 +216,57 @@ def test_gate_stats_split_leakage_constant_chunks_and_signed_zero_row_hashes() -
     assert "CONSTANT_TARGET_CHUNK_COLLAPSE" in codes
     assert "TRAIN_TEST_ROW_LEAKAGE" in codes
     assert leak_and_chunk.metrics["exact_duplicate_test_rows"] == 1
+
+
+@pytest.mark.parametrize("straddle_dims", [(0,), (5,), (0, 1, 2, 3, 4, 5)])
+def test_gate_stats_split_leakage_finds_near_duplicate_across_bucket_edge(
+    straddle_dims: tuple[int, ...],
+) -> None:
+    # 600 x 100 row pairs exceed the 50,000-pair limit, so candidates come from the bucket grid.
+    rng = np.random.default_rng(0)
+    x_train = rng.uniform(10.0, 20.0, size=(600, 6))
+    x_test = rng.uniform(30.0, 40.0, size=(100, 6))
+    edge = 50_000_000 * 2.0e-8  # boundary between two cells of width 2 * near_dup_atol
+    x_test[0] = x_train[0]
+    for dim in straddle_dims:
+        x_train[0, dim] = edge - 1.0e-9
+        x_test[0, dim] = edge + 1.0e-9
+
+    report = invaria.check(
+        "stats.split_leakage",
+        X_train=x_train,
+        y_train=[float(i % 2) for i in range(600)],
+        X_test=x_test,
+        near_dup_atol=1.0e-8,
+    )
+    assert report.metrics["exact_duplicate_test_rows"] == 0
+    assert report.metrics["leaked_test_rows"] == 1
+    assert report.verdict == Verdict.FAIL
+    assert [f.code for f in report.findings] == ["TRAIN_TEST_ROW_LEAKAGE"]
+
+
+@pytest.mark.parametrize("n_features", [1, 3, 8])
+def test_gate_stats_split_leakage_bucket_count_matches_brute_force(n_features: int) -> None:
+    atol = 1.0e-3
+    rng = np.random.default_rng(7)
+    x_train = rng.uniform(-1.0e3, 1.0e3, size=(600, n_features))
+    # Half of the training rows share one leading value, as in a zero-inflated column.
+    x_train[:, 0] = np.where(np.arange(600) < 300, 0.0, x_train[:, 0])
+    # Offsets reach just past the tolerance, so some copies are near-duplicates and some are not.
+    x_test = x_train[:200] + rng.uniform(-1.2 * atol, 1.2 * atol, size=(200, n_features))
+    linf = np.max(np.abs(x_test[:, None, :] - x_train[None, :, :]), axis=2)
+    expected = int(np.count_nonzero(np.min(linf, axis=1) <= atol))
+    assert 0 < expected < 200
+
+    report = invaria.check(
+        "stats.split_leakage",
+        X_train=x_train,
+        y_train=[float(i % 2) for i in range(600)],
+        X_test=x_test,
+        near_dup_atol=atol,
+    )
+    assert report.metrics["exact_duplicate_test_rows"] == 0
+    assert report.metrics["leaked_test_rows"] == expected
 
 
 def _brute_binomial_upper_tail(k: int, n: int, p: float) -> float:
