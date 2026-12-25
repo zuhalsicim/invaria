@@ -12,7 +12,7 @@ pip install https://github.com/zuhalsicim/invaria/releases/download/v1.2.0/invar
 invaria demo --mode coupled
 ```
 
-## Where teams use Invaria
+## What it is for
 
 1. **Catching silent float32 and quantized surrogate failures before long cluster runs:** Audit mixed-precision PDE stencils, Krylov solvers, neural thermal surrogates, 2000 Hz Verlet structural graphs, and symplectic rollouts for sub-ULP stagnation, non-associative reduction drift, boundary flux breaches, and secular energy drift before committing multi-day compute budgets.
 2. **Auditing differentiable-physics custom `JVP`/`VJP` adjoints and Bayesian MCMC diagnostics:** Verify step-size-free bilinear adjoint duality `<JVP(v), u> = <v, VJP(u)>` across differentiable solver stages (separating transpose bugs from C0 kinks) and check `arviz.InferenceData` or `xarray.DataTree` chains for NUTS divergences, `E-BFMI < 0.30`, omitted observation noise, and exact rational Frechet-Boole interval bounds.

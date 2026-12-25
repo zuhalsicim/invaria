@@ -5,6 +5,7 @@ All notable changes to Invaria are documented in this file.
 ## [unreleased]
 
 ### Fixed
+- Name the missing packages (`fastapi`, `uvicorn`, `psycopg`) in the two install hints. The old hints named `invaria[...]`, and `invaria` on PyPI is a different project.
 - Find near-duplicate rows that straddle a bucket edge in `stats.split_leakage` when `len(X_train) * len(X_test) > 50000`. The bucket lookup read only the test row's own bucket, so such a pair was missed and the gate could return `PASS`.
 
 ## [1.2.0] - 2026-12-21
