@@ -9,6 +9,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-1B6B73.svg" alt="License: Apache-2.0"></a>
 </p>
 
+<p align="center">
+  <a href="https://zuhalsicimkaradavut.com/invaria/"><img src="docs/invaria-hero.png" alt="Invaria v1.2.0: 22 domain invariants catching silent precision, conservation, and evaluation failures" width="100%"></a>
+</p>
+
 Invaria is a lightweight Python and NumPy verification library (`numpy`, `pydantic`, and `PyYAML` only) that catches silent numerical, physical, geometric, optical, quantum, stereochemical, statistical, and SQL or sandbox failures that stay hidden when aggregate metrics pass. A solver, surrogate, or evaluation run can post low root-mean-square error while losing sub-ULP float32 state increments, violating heat or Hamiltonian conservation, dropping CAD sub-meshes, flipping L-amino acid chirality, or marking a small benchmark green without statistical power.
 
 - Interactive browser studio (runs CPython 3.12 and NumPy in WebAssembly): https://zuhalsicimkaradavut.com/invaria/
