@@ -349,7 +349,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     except ModuleNotFoundError as exc:
         sys.stderr.write(
             "FastAPI/Uvicorn extras are required for `invaria serve`. "
-            "Install with: pip install 'invaria[api]'\n"
+            "Install with: pip install fastapi uvicorn\n"
         )
         raise SystemExit(1) from exc
 

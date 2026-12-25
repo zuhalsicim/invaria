@@ -354,7 +354,7 @@ class PostgresRlsAuditLedger:
         except ModuleNotFoundError as exc:
             raise RuntimeError(
                 "psycopg is required for PostgresRlsAuditLedger. "
-                "Install with: pip install 'invaria[postgres]'"
+                "Install with: pip install 'psycopg[binary]'"
             ) from exc
 
     @staticmethod
