@@ -1,5 +1,14 @@
 # Invaria
 
+<p>
+  <a href="https://github.com/zuhalsicim/invaria/releases/latest"><img src="https://img.shields.io/github/v/release/zuhalsicim/invaria" alt="Latest Release"></a>
+  <a href="https://zuhalsicimkaradavut.com/invaria/"><img src="https://img.shields.io/badge/Live%20Demo-invaria-1d4ed8" alt="Live Demo"></a>
+  <a href="https://huggingface.co/spaces/ZuhalSicim/invaria"><img src="https://img.shields.io/badge/Hugging_Face-Space-yellow" alt="Hugging Face Space"></a>
+  <a href="https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml"><img src="https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://doi.org/10.5281/zenodo.24952062"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24952062.svg" alt="DOI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-1B6B73.svg" alt="License: Apache-2.0"></a>
+</p>
+
 Invaria is a lightweight Python and NumPy verification library (`numpy`, `pydantic`, and `PyYAML` only) that catches silent numerical, physical, geometric, optical, quantum, stereochemical, statistical, and SQL or sandbox failures that stay hidden when aggregate metrics pass. A solver, surrogate, or evaluation run can post low root-mean-square error while losing sub-ULP float32 state increments, violating heat or Hamiltonian conservation, dropping CAD sub-meshes, flipping L-amino acid chirality, or marking a small benchmark green without statistical power.
 
 - Interactive browser studio (runs CPython 3.12 and NumPy in WebAssembly): https://zuhalsicimkaradavut.com/invaria/
