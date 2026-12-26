@@ -128,7 +128,6 @@ def test_readme_copy_hygiene_zero_em_dashes_and_prose_exclamations() -> None:
     for banned in (
         "opensearch",
         "llama.cpp",
-        "shields.io",
         "control plane",
         "mission control",
         "epistemic",

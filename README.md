@@ -191,6 +191,8 @@ python examples/05_coupled_lyapunov_to_lean4_and_physdeck.py
 python benchmarks/bench_gates.py
 ```
 
+For live datacenter GPU verification benchmarks on `NVIDIA RTX PRO 6000 Blackwell` (`sm_120`) and Linux CUDA across `ESM-2` (`650M` to `15B`) plus 3D `ESMFold`, single-GPU `7B` to `32B` activation probing on three-valued `NULL` SQL tasks, `65,536`-environment CUDA contact safety shielding (`51.9M` env-steps/s) plus `Genesis #4190` batched thermal simulation (`1.06M` env-steps/s), and `31`-qubit (`32.0 GiB` single `complex128` tensor) CUDA statevectors plus `300,000`-shot `d = 3..11` rotated surface-code QEC curves, see [benchmarks/BLACKWELL_GPU_VERIFICATION_STUDY.md](benchmarks/BLACKWELL_GPU_VERIFICATION_STUDY.md) and [benchmarks/artifacts/blackwell_sm120_and_cuda_live.json](benchmarks/artifacts/blackwell_sm120_and_cuda_live.json).
+
 ## Scope and limits
 
 - **Synthetic presets versus real inputs:** The built-in presets use small deterministic arrays and synthetic SQLite tables so every check finishes in a few milliseconds locally and inside WebAssembly. To audit a real solver, CAD export, wave-optics propagator, protein pipeline, or evaluation benchmark, pass your own measured arrays, meshes, density matrices, or evaluation logs to `invaria.check(...)`, `invaria.adapters`, or `invaria.toml`.
