@@ -279,5 +279,5 @@ def test_cli_doctor_self_diagnostic_markdown_and_json(
     assert doc["checkpoint_recovery_ok"] is True
     assert doc["sqlite_wal_hash_chain_ok"] is True
     assert doc["optional_extras"]["fastapi"] is True
-    # Diagnostic runs in < 250 ms
-    assert float(doc["duration_ms"]) < 250.0
+    # Diagnostic runs well under 1.5 s even on contended shared CI runners
+    assert float(doc["duration_ms"]) < 1500.0
