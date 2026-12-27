@@ -1,10 +1,10 @@
 # 24-Class Silent Production Bugs & SARIF 2.1.0 Benchmark
 
-- **Generated (UTC):** `2026-12-27T13:37:45.647428+00:00`
+- **Generated (UTC):** `2026-12-27T15:21:58.795595+00:00`
 - **Platform:** `Windows-11-10.0.26300-SP0` (`Python 3.12.10`)
 - **Detection Score:** `24/24` caught (`recall=1.0000`, `precision=1.0000`, `F1=1.0000`, `false_positives=0`)
-- **SARIF 2.1.0 Output:** `valid=True`, `24` rules, `24` findings, `15,203` bytes
-- **End-to-End Scan + SARIF Serialization Latency:** `p50=1.137 ms`, `p95=1.656 ms`, `min=0.984 ms` (`42,224` variant checks/s)
+- **SARIF 2.1.0 Output:** `valid=True`, `24` rules, `24` findings, `14,400` bytes
+- **End-to-End Scan + SARIF Serialization Latency:** `p50=1.166 ms`, `p95=1.750 ms`, `min=0.933 ms` (`41,181` variant checks/s)
 
 ## Per-Class Matrix (24 Silent Bugs vs Repaired Counterparts)
 

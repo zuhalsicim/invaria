@@ -1,3 +1,6 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
+
 """24-Class Silent Production Bug Detection & SARIF 2.1.0 Reporting Benchmark.
 
 Executes 24 real, non-crashing (silent) production bug implementations against
@@ -16,11 +19,12 @@ import platform
 import sqlite3
 import statistics
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -36,6 +40,7 @@ class BugSpec:
 
 
 # --- Category 1: SQL & Query Semantics (4) ---
+
 
 def _b01_sql_not_in_null(repaired: bool) -> list[int]:
     con = sqlite3.connect(":memory:")
@@ -89,6 +94,7 @@ def _b04_sql_case_null_flip(repaired: bool) -> dict[int, int]:
 
 # --- Category 2: IEEE-754 & SciML Numerics (4) ---
 
+
 def _b05_neg_zero_sign_loss(repaired: bool) -> str:
     val = -0.0
     if repaired:
@@ -125,6 +131,7 @@ def _b08_logsumexp_overflow(repaired: bool) -> float:
 
 # --- Category 3: HTTP, Retry & Timezone Bugs (4) ---
 
+
 def _b09_retry_after_nan_inf(repaired: bool) -> list[float | None]:
     headers = ["nan", "inf", "-5", "12"]
     out: list[float | None] = []
@@ -140,9 +147,9 @@ def _b09_retry_after_nan_inf(repaired: bool) -> list[float | None]:
 def _b10_rfc5322_naive_utc_offset(repaired: bool) -> bool:
     dt = parsedate_to_datetime("Wed, 21 Oct 2036 07:28:00 -0000")
     if repaired and dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=UTC)
     try:
-        delta = (dt - datetime(2026, 12, 27, tzinfo=timezone.utc)).total_seconds()
+        delta = (dt - datetime(2026, 12, 27, tzinfo=UTC)).total_seconds()
         return delta > 0
     except TypeError:
         return False
@@ -150,14 +157,14 @@ def _b10_rfc5322_naive_utc_offset(repaired: bool) -> bool:
 
 def _b11_backoff_jitter_unbounded(repaired: bool) -> float:
     base, cap, attempt = 1.0, 30.0, 20
-    raw = base * (2 ** attempt)
+    raw = float(base * (2**attempt))
     return min(cap, raw) if repaired else raw
 
 
 def _b12_dst_naive_timestamp_duration(repaired: bool) -> float:
     # UTC epoch subtraction vs wall-clock naive arithmetic across spring-forward
-    start_utc = datetime(2026, 3, 29, 0, 30, tzinfo=timezone.utc)
-    end_utc = datetime(2026, 3, 29, 1, 30, tzinfo=timezone.utc)
+    start_utc = datetime(2026, 3, 29, 0, 30, tzinfo=UTC)
+    end_utc = datetime(2026, 3, 29, 1, 30, tzinfo=UTC)
     if repaired:
         return (end_utc - start_utc).total_seconds()
     # Buggy: local wall clock jumped 01:30 -> 03:30 (+2h naive instead of +1h real)
@@ -167,6 +174,7 @@ def _b12_dst_naive_timestamp_duration(repaired: bool) -> float:
 
 
 # --- Category 4: Compilers, IR & Parsers (4) ---
+
 
 def _b13_parser_strip_space_before_zero(repaired: bool) -> str:
     expr = "col 0"
@@ -213,6 +221,7 @@ def _b16_onnx_domain_strip_on_inline(repaired: bool) -> str:
 
 # --- Category 5: Concurrency, Atomicity & State (4) ---
 
+
 def _b17_lost_update_without_lock(repaired: bool) -> int:
     # Simulates two concurrent read-modify-write writers adding tombstones {1} and {2}
     disk_state: set[int] = set()
@@ -233,10 +242,12 @@ def _b17_lost_update_without_lock(repaired: bool) -> int:
 
 def _b18_mutable_default_arg_leak(repaired: bool) -> tuple[list[int], list[int]]:
     if repaired:
+
         def append_item(x: int, acc: list[int] | None = None) -> list[int]:
             out = [] if acc is None else list(acc)
             out.append(x)
             return out
+
         return append_item(1), append_item(2)
 
     def append_buggy(x: int, acc: list[int] = []) -> list[int]:  # noqa: B006
@@ -262,10 +273,14 @@ def _b20_off_by_one_window_slice(repaired: bool) -> list[int]:
 
 # --- Category 6: Serialization, Security & Path Hygiene (4) ---
 
+
 def _b21_json_allow_nan_non_rfc8259(repaired: bool) -> bool:
     payload = {"score": float("nan")}
     if repaired:
-        clean = {k: (None if isinstance(v, float) and not math.isfinite(v) else v) for k, v in payload.items()}
+        clean = {
+            k: (None if isinstance(v, float) and not math.isfinite(v) else v)
+            for k, v in payload.items()
+        }
         txt = json.dumps(clean, allow_nan=False)
         return "NaN" not in txt
     txt = json.dumps(payload, allow_nan=True)
@@ -300,78 +315,246 @@ def _b24_unicode_casefold_authz(repaired: bool) -> bool:
 
 
 BUG_SPECS: list[BugSpec] = [
-    BugSpec("INV-001", "sql_3vl", "CWE-704", "error", "SQL NOT IN returns empty set on NULL subquery",
-            lambda: _b01_sql_not_in_null(False), lambda: _b01_sql_not_in_null(True),
-            lambda r: (r == [2], f"got {r}, expected [2]")),
-    BugSpec("INV-002", "sql_3vl", "CWE-682", "warning", "COUNT(col) silently drops NULL rows vs COUNT(*)",
-            lambda: _b02_sql_count_star_vs_col(False), lambda: _b02_sql_count_star_vs_col(True),
-            lambda r: (r == 3, f"got {r}, expected 3")),
-    BugSpec("INV-003", "sql_3vl", "CWE-682", "error", "Excluded-middle predicate drops NULL rows in 3VL",
-            lambda: _b03_sql_null_or_excluded_middle(False), lambda: _b03_sql_null_or_excluded_middle(True),
-            lambda r: (r == 3, f"got {r}, expected 3")),
-    BugSpec("INV-004", "sql_3vl", "CWE-682", "error", "Flipped CASE WHEN negation maps NULL to wrong branch",
-            lambda: _b04_sql_case_null_flip(False), lambda: _b04_sql_case_null_flip(True),
-            lambda r: (r.get(3) == 20, f"row 3 mapped to {r.get(3)}, expected 20")),
-    BugSpec("INV-005", "ieee754_sciml", "CWE-682", "warning", "Negative zero (-0.0) sign bit erased by == 0.0 check",
-            lambda: _b05_neg_zero_sign_loss(False), lambda: _b05_neg_zero_sign_loss(True),
-            lambda r: (r == "-0.0", f"got {r}, expected -0.0")),
-    BugSpec("INV-006", "ieee754_sciml", "CWE-682", "error", "Python Timsort silently breaks order when NaN is present",
-            lambda: _b06_nan_sort_corruption(False), lambda: _b06_nan_sort_corruption(True),
-            lambda r: (r[:3] == [1.0, 2.0, 3.0] and math.isnan(r[3]), f"got {r}")),
-    BugSpec("INV-007", "ieee754_sciml", "CWE-682", "error", "One-pass variance suffers catastrophic cancellation at 1e9",
-            lambda: _b07_catastrophic_cancellation_variance(False), lambda: _b07_catastrophic_cancellation_variance(True),
-            lambda r: (abs(r - (2.0 / 3.0)) < 1e-6, f"got {r}, expected 0.666667")),
-    BugSpec("INV-008", "ieee754_sciml", "CWE-190", "error", "Unshifted Log-Sum-Exp overflows to +Inf on logit=800",
-            lambda: _b08_logsumexp_overflow(False), lambda: _b08_logsumexp_overflow(True),
-            lambda r: (math.isfinite(r) and abs(r - 801.407605964) < 1e-5, f"got {r}")),
-    BugSpec("INV-009", "http_time", "CWE-20", "error", "Retry-After accepts NaN/Inf/negative sleep durations",
-            lambda: _b09_retry_after_nan_inf(False), lambda: _b09_retry_after_nan_inf(True),
-            lambda r: (r == [None, None, 0.0, 12.0], f"got {r}")),
-    BugSpec("INV-010", "http_time", "CWE-682", "error", "RFC-5322 -0000 HTTP-date yields naive datetime failing UTC subtraction",
-            lambda: _b10_rfc5322_naive_utc_offset(False), lambda: _b10_rfc5322_naive_utc_offset(True),
-            lambda r: (r is True, f"got {r}")),
-    BugSpec("INV-011", "http_time", "CWE-400", "warning", "Exponential retry backoff missing upper cap (1e6s stall)",
-            lambda: _b11_backoff_jitter_unbounded(False), lambda: _b11_backoff_jitter_unbounded(True),
-            lambda r: (r <= 30.0, f"got {r}s, cap is 30.0s")),
-    BugSpec("INV-012", "http_time", "CWE-682", "warning", "Naive local wall-clock subtraction doubles DST elapsed duration",
-            lambda: _b12_dst_naive_timestamp_duration(False), lambda: _b12_dst_naive_timestamp_duration(True),
-            lambda r: (r == 3600.0, f"got {r}s, expected 3600.0s")),
-    BugSpec("INV-013", "compiler_parser", "CWE-172", "error", "Callable parser strips whitespace before literal '0'",
-            lambda: _b13_parser_strip_space_before_zero(False), lambda: _b13_parser_strip_space_before_zero(True),
-            lambda r: (r == "col 0", f"got {r!r}, expected 'col 0'")),
-    BugSpec("INV-014", "compiler_parser", "CWE-682", "error", "ONNX function inlining fails to remap internal read of formal output",
-            lambda: _b14_onnx_formal_output_internal_read(False), lambda: _b14_onnx_formal_output_internal_read(True),
-            lambda r: (r[0] == r[1] == "call0_out_a", f"got {r}")),
-    BugSpec("INV-015", "compiler_parser", "CWE-704", "error", "ONNX function lowering leaves unbound optional ref_attr_name on top-level node",
-            lambda: _b15_onnx_unbound_ref_attr(False), lambda: _b15_onnx_unbound_ref_attr(True),
-            lambda r: (r == [], f"got {r}")),
-    BugSpec("INV-016", "compiler_parser", "CWE-704", "error", "ONNX function lowering unconditionally strips non-default operator domain",
-            lambda: _b16_onnx_domain_strip_on_inline(False), lambda: _b16_onnx_domain_strip_on_inline(True),
-            lambda r: (r == "ai.onnx.ml", f"got {r!r}")),
-    BugSpec("INV-017", "concurrency_state", "CWE-362", "error", "Concurrent read-modify-write on shard .meta drops tombstone update",
-            lambda: _b17_lost_update_without_lock(False), lambda: _b17_lost_update_without_lock(True),
-            lambda r: (r == 2, f"got {r} tombstones, expected 2")),
-    BugSpec("INV-018", "concurrency_state", "CWE-664", "warning", "Mutable default list leaks state across independent calls",
-            lambda: _b18_mutable_default_arg_leak(False), lambda: _b18_mutable_default_arg_leak(True),
-            lambda r: (r == ([1], [2]), f"got {r}")),
-    BugSpec("INV-019", "concurrency_state", "CWE-328", "error", "Unambiguous tuple cache key collides under naive string concatenation",
-            lambda: _b19_cache_key_collision(False), lambda: _b19_cache_key_collision(True),
-            lambda r: (r is True, f"keys collided: {r}")),
-    BugSpec("INV-020", "concurrency_state", "CWE-193", "warning", "Off-by-one exclusive slice drops final element of inclusive window",
-            lambda: _b20_off_by_one_window_slice(False), lambda: _b20_off_by_one_window_slice(True),
-            lambda r: (r == [20, 30, 40], f"got {r}")),
-    BugSpec("INV-021", "security_serialization", "CWE-20", "error", "json.dumps(allow_nan=True) emits non-RFC-8259 NaN token",
-            lambda: _b21_json_allow_nan_non_rfc8259(False), lambda: _b21_json_allow_nan_non_rfc8259(True),
-            lambda r: (r is True, f"non-standard NaN emitted")),
-    BugSpec("INV-022", "security_serialization", "CWE-22", "error", "Prefix startswith() path check allows sibling directory traversal",
-            lambda: _b22_path_traversal_prefix_bypass(False), lambda: _b22_path_traversal_prefix_bypass(True),
-            lambda r: (r is False, f"traversal allowed={r}")),
-    BugSpec("INV-023", "security_serialization", "CWE-1236", "warning", "Unescaped '=' prefix enables CSV spreadsheet formula injection",
-            lambda: _b23_csv_formula_injection(False), lambda: _b23_csv_formula_injection(True),
-            lambda r: (r.startswith("'="), f"got {r!r}")),
-    BugSpec("INV-024", "security_serialization", "CWE-178", "warning", "lower() fails Unicode Eszett case-insensitive comparison vs casefold()",
-            lambda: _b24_unicode_casefold_authz(False), lambda: _b24_unicode_casefold_authz(True),
-            lambda r: (r is True, f"match={r}")),
+    BugSpec(
+        "INV-001",
+        "sql_3vl",
+        "CWE-704",
+        "error",
+        "SQL NOT IN returns empty set on NULL subquery",
+        lambda: _b01_sql_not_in_null(False),
+        lambda: _b01_sql_not_in_null(True),
+        lambda r: (r == [2], f"got {r}, expected [2]"),
+    ),
+    BugSpec(
+        "INV-002",
+        "sql_3vl",
+        "CWE-682",
+        "warning",
+        "COUNT(col) silently drops NULL rows vs COUNT(*)",
+        lambda: _b02_sql_count_star_vs_col(False),
+        lambda: _b02_sql_count_star_vs_col(True),
+        lambda r: (r == 3, f"got {r}, expected 3"),
+    ),
+    BugSpec(
+        "INV-003",
+        "sql_3vl",
+        "CWE-682",
+        "error",
+        "Excluded-middle predicate drops NULL rows in 3VL",
+        lambda: _b03_sql_null_or_excluded_middle(False),
+        lambda: _b03_sql_null_or_excluded_middle(True),
+        lambda r: (r == 3, f"got {r}, expected 3"),
+    ),
+    BugSpec(
+        "INV-004",
+        "sql_3vl",
+        "CWE-682",
+        "error",
+        "Flipped CASE WHEN negation maps NULL to wrong branch",
+        lambda: _b04_sql_case_null_flip(False),
+        lambda: _b04_sql_case_null_flip(True),
+        lambda r: (r.get(3) == 20, f"row 3 mapped to {r.get(3)}, expected 20"),
+    ),
+    BugSpec(
+        "INV-005",
+        "ieee754_sciml",
+        "CWE-682",
+        "warning",
+        "Negative zero (-0.0) sign bit erased by == 0.0 check",
+        lambda: _b05_neg_zero_sign_loss(False),
+        lambda: _b05_neg_zero_sign_loss(True),
+        lambda r: (r == "-0.0", f"got {r}, expected -0.0"),
+    ),
+    BugSpec(
+        "INV-006",
+        "ieee754_sciml",
+        "CWE-682",
+        "error",
+        "Python Timsort silently breaks order when NaN is present",
+        lambda: _b06_nan_sort_corruption(False),
+        lambda: _b06_nan_sort_corruption(True),
+        lambda r: (r[:3] == [1.0, 2.0, 3.0] and math.isnan(r[3]), f"got {r}"),
+    ),
+    BugSpec(
+        "INV-007",
+        "ieee754_sciml",
+        "CWE-682",
+        "error",
+        "One-pass variance suffers catastrophic cancellation at 1e9",
+        lambda: _b07_catastrophic_cancellation_variance(False),
+        lambda: _b07_catastrophic_cancellation_variance(True),
+        lambda r: (abs(r - (2.0 / 3.0)) < 1e-6, f"got {r}, expected 0.666667"),
+    ),
+    BugSpec(
+        "INV-008",
+        "ieee754_sciml",
+        "CWE-190",
+        "error",
+        "Unshifted Log-Sum-Exp overflows to +Inf on logit=800",
+        lambda: _b08_logsumexp_overflow(False),
+        lambda: _b08_logsumexp_overflow(True),
+        lambda r: (math.isfinite(r) and abs(r - 801.407605964) < 1e-5, f"got {r}"),
+    ),
+    BugSpec(
+        "INV-009",
+        "http_time",
+        "CWE-20",
+        "error",
+        "Retry-After accepts NaN/Inf/negative sleep durations",
+        lambda: _b09_retry_after_nan_inf(False),
+        lambda: _b09_retry_after_nan_inf(True),
+        lambda r: (r == [None, None, 0.0, 12.0], f"got {r}"),
+    ),
+    BugSpec(
+        "INV-010",
+        "http_time",
+        "CWE-682",
+        "error",
+        "RFC-5322 -0000 HTTP-date yields naive datetime failing UTC subtraction",
+        lambda: _b10_rfc5322_naive_utc_offset(False),
+        lambda: _b10_rfc5322_naive_utc_offset(True),
+        lambda r: (r is True, f"got {r}"),
+    ),
+    BugSpec(
+        "INV-011",
+        "http_time",
+        "CWE-400",
+        "warning",
+        "Exponential retry backoff missing upper cap (1e6s stall)",
+        lambda: _b11_backoff_jitter_unbounded(False),
+        lambda: _b11_backoff_jitter_unbounded(True),
+        lambda r: (r <= 30.0, f"got {r}s, cap is 30.0s"),
+    ),
+    BugSpec(
+        "INV-012",
+        "http_time",
+        "CWE-682",
+        "warning",
+        "Naive local wall-clock subtraction doubles DST elapsed duration",
+        lambda: _b12_dst_naive_timestamp_duration(False),
+        lambda: _b12_dst_naive_timestamp_duration(True),
+        lambda r: (r == 3600.0, f"got {r}s, expected 3600.0s"),
+    ),
+    BugSpec(
+        "INV-013",
+        "compiler_parser",
+        "CWE-172",
+        "error",
+        "Callable parser strips whitespace before literal '0'",
+        lambda: _b13_parser_strip_space_before_zero(False),
+        lambda: _b13_parser_strip_space_before_zero(True),
+        lambda r: (r == "col 0", f"got {r!r}, expected 'col 0'"),
+    ),
+    BugSpec(
+        "INV-014",
+        "compiler_parser",
+        "CWE-682",
+        "error",
+        "ONNX function inlining fails to remap internal read of formal output",
+        lambda: _b14_onnx_formal_output_internal_read(False),
+        lambda: _b14_onnx_formal_output_internal_read(True),
+        lambda r: (r[0] == r[1] == "call0_out_a", f"got {r}"),
+    ),
+    BugSpec(
+        "INV-015",
+        "compiler_parser",
+        "CWE-704",
+        "error",
+        "ONNX function lowering leaves unbound optional ref_attr_name on top-level node",
+        lambda: _b15_onnx_unbound_ref_attr(False),
+        lambda: _b15_onnx_unbound_ref_attr(True),
+        lambda r: (r == [], f"got {r}"),
+    ),
+    BugSpec(
+        "INV-016",
+        "compiler_parser",
+        "CWE-704",
+        "error",
+        "ONNX function lowering unconditionally strips non-default operator domain",
+        lambda: _b16_onnx_domain_strip_on_inline(False),
+        lambda: _b16_onnx_domain_strip_on_inline(True),
+        lambda r: (r == "ai.onnx.ml", f"got {r!r}"),
+    ),
+    BugSpec(
+        "INV-017",
+        "concurrency_state",
+        "CWE-362",
+        "error",
+        "Concurrent read-modify-write on shard .meta drops tombstone update",
+        lambda: _b17_lost_update_without_lock(False),
+        lambda: _b17_lost_update_without_lock(True),
+        lambda r: (r == 2, f"got {r} tombstones, expected 2"),
+    ),
+    BugSpec(
+        "INV-018",
+        "concurrency_state",
+        "CWE-664",
+        "warning",
+        "Mutable default list leaks state across independent calls",
+        lambda: _b18_mutable_default_arg_leak(False),
+        lambda: _b18_mutable_default_arg_leak(True),
+        lambda r: (r == ([1], [2]), f"got {r}"),
+    ),
+    BugSpec(
+        "INV-019",
+        "concurrency_state",
+        "CWE-328",
+        "error",
+        "Unambiguous tuple cache key collides under naive string concatenation",
+        lambda: _b19_cache_key_collision(False),
+        lambda: _b19_cache_key_collision(True),
+        lambda r: (r is True, f"keys collided: {r}"),
+    ),
+    BugSpec(
+        "INV-020",
+        "concurrency_state",
+        "CWE-193",
+        "warning",
+        "Off-by-one exclusive slice drops final element of inclusive window",
+        lambda: _b20_off_by_one_window_slice(False),
+        lambda: _b20_off_by_one_window_slice(True),
+        lambda r: (r == [20, 30, 40], f"got {r}"),
+    ),
+    BugSpec(
+        "INV-021",
+        "security_serialization",
+        "CWE-20",
+        "error",
+        "json.dumps(allow_nan=True) emits non-RFC-8259 NaN token",
+        lambda: _b21_json_allow_nan_non_rfc8259(False),
+        lambda: _b21_json_allow_nan_non_rfc8259(True),
+        lambda r: (r is True, "non-standard NaN emitted"),
+    ),
+    BugSpec(
+        "INV-022",
+        "security_serialization",
+        "CWE-22",
+        "error",
+        "Prefix startswith() path check allows sibling directory traversal",
+        lambda: _b22_path_traversal_prefix_bypass(False),
+        lambda: _b22_path_traversal_prefix_bypass(True),
+        lambda r: (r is False, f"traversal allowed={r}"),
+    ),
+    BugSpec(
+        "INV-023",
+        "security_serialization",
+        "CWE-1236",
+        "warning",
+        "Unescaped '=' prefix enables CSV spreadsheet formula injection",
+        lambda: _b23_csv_formula_injection(False),
+        lambda: _b23_csv_formula_injection(True),
+        lambda r: (r.startswith("'="), f"got {r!r}"),
+    ),
+    BugSpec(
+        "INV-024",
+        "security_serialization",
+        "CWE-178",
+        "warning",
+        "lower() fails Unicode Eszett case-insensitive comparison vs casefold()",
+        lambda: _b24_unicode_casefold_authz(False),
+        lambda: _b24_unicode_casefold_authz(True),
+        lambda r: (r is True, f"match={r}"),
+    ),
 ]
 
 
@@ -414,7 +597,7 @@ def evaluate_suite_and_build_sarif() -> tuple[dict[str, Any], dict[str, Any]]:
         sarif_rules.append(
             {
                 "id": spec.rule_id,
-                "name": spec.title.replace(" ", "")[:48],
+                "name": f"Invaria{spec.rule_id.replace('-', '')}",
                 "shortDescription": {"text": spec.title},
                 "properties": {"category": spec.category, "tags": [spec.category, spec.cwe]},
             }
@@ -430,7 +613,9 @@ def evaluate_suite_and_build_sarif() -> tuple[dict[str, Any], dict[str, Any]]:
                     "locations": [
                         {
                             "physicalLocation": {
-                                "artifactLocation": {"uri": "benchmarks/silent_production_bugs_24_bench.py"},
+                                "artifactLocation": {
+                                    "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                                },
                                 "region": {"startLine": idx},
                             }
                         }
@@ -517,7 +702,7 @@ def run_all(warmup: int = 3, repeats: int = 25) -> tuple[dict[str, Any], dict[st
 
     report = {
         "metadata": {
-            "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+            "timestamp_utc": datetime.now(UTC).isoformat(),
             "platform": platform.platform(),
             "python": platform.python_version(),
         },
@@ -548,9 +733,21 @@ def render_markdown(report: dict[str, Any]) -> str:
         "",
         f"- **Generated (UTC):** `{meta['timestamp_utc']}`",
         f"- **Platform:** `{meta['platform']}` (`Python {meta['python']}`)",
-        f"- **Detection Score:** `{det['true_positives_caught']}/{det['total_bug_classes']}` caught (`recall={det['detection_recall']:.4f}`, `precision={det['precision']:.4f}`, `F1={det['f1_score']:.4f}`, `false_positives={det['false_positives_on_repaired']}`)",
-        f"- **SARIF 2.1.0 Output:** `valid={sv['valid_sarif_2_1_0']}`, `{sv['rules_count']}` rules, `{sv['findings_count']}` findings, `{sv['payload_bytes']:,}` bytes",
-        f"- **End-to-End Scan + SARIF Serialization Latency:** `p50={lat['p50_ms']:.3f} ms`, `p95={lat['p95_ms']:.3f} ms`, `min={lat['min_ms']:.3f} ms` (`{lat['checks_per_sec_p50']:,}` variant checks/s)",
+        (
+            f"- **Detection Score:** `{det['true_positives_caught']}/{det['total_bug_classes']}` "
+            f"caught (`recall={det['detection_recall']:.4f}`, `precision={det['precision']:.4f}`, "
+            f"`F1={det['f1_score']:.4f}`, `false_positives={det['false_positives_on_repaired']}`)"
+        ),
+        (
+            f"- **SARIF 2.1.0 Output:** `valid={sv['valid_sarif_2_1_0']}`, "
+            f"`{sv['rules_count']}` rules, `{sv['findings_count']}` findings, "
+            f"`{sv['payload_bytes']:,}` bytes"
+        ),
+        (
+            f"- **End-to-End Scan + SARIF Serialization Latency:** "
+            f"`p50={lat['p50_ms']:.3f} ms`, `p95={lat['p95_ms']:.3f} ms`, "
+            f"`min={lat['min_ms']:.3f} ms` (`{lat['checks_per_sec_p50']:,}` variant checks/s)"
+        ),
         "",
         "## Per-Class Matrix (24 Silent Bugs vs Repaired Counterparts)",
         "",
@@ -559,7 +756,8 @@ def render_markdown(report: dict[str, Any]) -> str:
     ]
     for c in report["cases"]:
         lines.append(
-            f"| `{c['rule_id']}` | `{c['category']}` | `{c['cwe']}` | `{c['severity']}` | `{c['buggy_caught']}` | `{c['repaired_passed']}` | {c['buggy_diagnostic']} |"
+            f"| `{c['rule_id']}` | `{c['category']}` | `{c['cwe']}` | `{c['severity']}` "
+            f"| `{c['buggy_caught']}` | `{c['repaired_passed']}` | {c['buggy_diagnostic']} |"
         )
     lines += [
         "",

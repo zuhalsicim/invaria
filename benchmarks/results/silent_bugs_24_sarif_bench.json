@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "timestamp_utc": "2026-12-27T13:37:45.647428+00:00",
+    "timestamp_utc": "2026-12-27T15:21:58.795595+00:00",
     "platform": "Windows-11-10.0.26300-SP0",
     "python": "3.12.10"
   },
@@ -18,16 +18,16 @@
     "valid_sarif_2_1_0": true,
     "rules_count": 24,
     "findings_count": 24,
-    "payload_bytes": 15203
+    "payload_bytes": 14400
   },
   "latency_benchmark": {
     "warmup_runs": 3,
     "timed_runs": 25,
-    "p50_ms": 1.137,
-    "p95_ms": 1.656,
-    "min_ms": 0.984,
-    "max_ms": 2.688,
-    "checks_per_sec_p50": 42224
+    "p50_ms": 1.166,
+    "p95_ms": 1.75,
+    "min_ms": 0.933,
+    "max_ms": 1.903,
+    "checks_per_sec_p50": 41181
   },
   "cases": [
     {

@@ -11,7 +11,7 @@
           "rules": [
             {
               "id": "INV-001",
-              "name": "SQLNOTINreturnsemptysetonNULLsubquery",
+              "name": "InvariaINV001",
               "shortDescription": {
                 "text": "SQL NOT IN returns empty set on NULL subquery"
               },
@@ -25,7 +25,7 @@
             },
             {
               "id": "INV-002",
-              "name": "COUNT(col)silentlydropsNULLrowsvsCOUNT(*)",
+              "name": "InvariaINV002",
               "shortDescription": {
                 "text": "COUNT(col) silently drops NULL rows vs COUNT(*)"
               },
@@ -39,7 +39,7 @@
             },
             {
               "id": "INV-003",
-              "name": "Excluded-middlepredicatedropsNULLrowsin3VL",
+              "name": "InvariaINV003",
               "shortDescription": {
                 "text": "Excluded-middle predicate drops NULL rows in 3VL"
               },
@@ -53,7 +53,7 @@
             },
             {
               "id": "INV-004",
-              "name": "FlippedCASEWHENnegationmapsNULLtowrongbranch",
+              "name": "InvariaINV004",
               "shortDescription": {
                 "text": "Flipped CASE WHEN negation maps NULL to wrong branch"
               },
@@ -67,7 +67,7 @@
             },
             {
               "id": "INV-005",
-              "name": "Negativezero(-0.0)signbiterasedby==0.0check",
+              "name": "InvariaINV005",
               "shortDescription": {
                 "text": "Negative zero (-0.0) sign bit erased by == 0.0 check"
               },
@@ -81,7 +81,7 @@
             },
             {
               "id": "INV-006",
-              "name": "PythonTimsortsilentlybreaksorderwhenNaNispresent",
+              "name": "InvariaINV006",
               "shortDescription": {
                 "text": "Python Timsort silently breaks order when NaN is present"
               },
@@ -95,7 +95,7 @@
             },
             {
               "id": "INV-007",
-              "name": "One-passvariancesufferscatastrophiccancellationa",
+              "name": "InvariaINV007",
               "shortDescription": {
                 "text": "One-pass variance suffers catastrophic cancellation at 1e9"
               },
@@ -109,7 +109,7 @@
             },
             {
               "id": "INV-008",
-              "name": "UnshiftedLog-Sum-Expoverflowsto+Infonlogit=800",
+              "name": "InvariaINV008",
               "shortDescription": {
                 "text": "Unshifted Log-Sum-Exp overflows to +Inf on logit=800"
               },
@@ -123,7 +123,7 @@
             },
             {
               "id": "INV-009",
-              "name": "Retry-AfteracceptsNaN/Inf/negativesleepdurations",
+              "name": "InvariaINV009",
               "shortDescription": {
                 "text": "Retry-After accepts NaN/Inf/negative sleep durations"
               },
@@ -137,7 +137,7 @@
             },
             {
               "id": "INV-010",
-              "name": "RFC-5322-0000HTTP-dateyieldsnaivedatetimefailing",
+              "name": "InvariaINV010",
               "shortDescription": {
                 "text": "RFC-5322 -0000 HTTP-date yields naive datetime failing UTC subtraction"
               },
@@ -151,7 +151,7 @@
             },
             {
               "id": "INV-011",
-              "name": "Exponentialretrybackoffmissinguppercap(1e6sstall",
+              "name": "InvariaINV011",
               "shortDescription": {
                 "text": "Exponential retry backoff missing upper cap (1e6s stall)"
               },
@@ -165,7 +165,7 @@
             },
             {
               "id": "INV-012",
-              "name": "Naivelocalwall-clocksubtractiondoublesDSTelapsed",
+              "name": "InvariaINV012",
               "shortDescription": {
                 "text": "Naive local wall-clock subtraction doubles DST elapsed duration"
               },
@@ -179,7 +179,7 @@
             },
             {
               "id": "INV-013",
-              "name": "Callableparserstripswhitespacebeforeliteral'0'",
+              "name": "InvariaINV013",
               "shortDescription": {
                 "text": "Callable parser strips whitespace before literal '0'"
               },
@@ -193,7 +193,7 @@
             },
             {
               "id": "INV-014",
-              "name": "ONNXfunctioninliningfailstoremapinternalreadoffo",
+              "name": "InvariaINV014",
               "shortDescription": {
                 "text": "ONNX function inlining fails to remap internal read of formal output"
               },
@@ -207,7 +207,7 @@
             },
             {
               "id": "INV-015",
-              "name": "ONNXfunctionloweringleavesunboundoptionalref_att",
+              "name": "InvariaINV015",
               "shortDescription": {
                 "text": "ONNX function lowering leaves unbound optional ref_attr_name on top-level node"
               },
@@ -221,7 +221,7 @@
             },
             {
               "id": "INV-016",
-              "name": "ONNXfunctionloweringunconditionallystripsnon-def",
+              "name": "InvariaINV016",
               "shortDescription": {
                 "text": "ONNX function lowering unconditionally strips non-default operator domain"
               },
@@ -235,7 +235,7 @@
             },
             {
               "id": "INV-017",
-              "name": "Concurrentread-modify-writeonshard.metadropstomb",
+              "name": "InvariaINV017",
               "shortDescription": {
                 "text": "Concurrent read-modify-write on shard .meta drops tombstone update"
               },
@@ -249,7 +249,7 @@
             },
             {
               "id": "INV-018",
-              "name": "Mutabledefaultlistleaksstateacrossindependentcal",
+              "name": "InvariaINV018",
               "shortDescription": {
                 "text": "Mutable default list leaks state across independent calls"
               },
@@ -263,7 +263,7 @@
             },
             {
               "id": "INV-019",
-              "name": "Unambiguoustuplecachekeycollidesundernaivestring",
+              "name": "InvariaINV019",
               "shortDescription": {
                 "text": "Unambiguous tuple cache key collides under naive string concatenation"
               },
@@ -277,7 +277,7 @@
             },
             {
               "id": "INV-020",
-              "name": "Off-by-oneexclusiveslicedropsfinalelementofinclu",
+              "name": "InvariaINV020",
               "shortDescription": {
                 "text": "Off-by-one exclusive slice drops final element of inclusive window"
               },
@@ -291,7 +291,7 @@
             },
             {
               "id": "INV-021",
-              "name": "json.dumps(allow_nan=True)emitsnon-RFC-8259NaNto",
+              "name": "InvariaINV021",
               "shortDescription": {
                 "text": "json.dumps(allow_nan=True) emits non-RFC-8259 NaN token"
               },
@@ -305,7 +305,7 @@
             },
             {
               "id": "INV-022",
-              "name": "Prefixstartswith()pathcheckallowssiblingdirector",
+              "name": "InvariaINV022",
               "shortDescription": {
                 "text": "Prefix startswith() path check allows sibling directory traversal"
               },
@@ -319,7 +319,7 @@
             },
             {
               "id": "INV-023",
-              "name": "Unescaped'='prefixenablesCSVspreadsheetformulain",
+              "name": "InvariaINV023",
               "shortDescription": {
                 "text": "Unescaped '=' prefix enables CSV spreadsheet formula injection"
               },
@@ -333,7 +333,7 @@
             },
             {
               "id": "INV-024",
-              "name": "lower()failsUnicodeEszettcase-insensitivecompari",
+              "name": "InvariaINV024",
               "shortDescription": {
                 "text": "lower() fails Unicode Eszett case-insensitive comparison vs casefold()"
               },

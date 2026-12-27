@@ -1,3 +1,6 @@
+# Copyright 2026 Zuhal Karadavut
+# SPDX-License-Identifier: Apache-2.0
+
 """Tests for the 24-class silent production bugs & SARIF 2.1.0 benchmark."""
 
 from __future__ import annotations
@@ -12,7 +15,7 @@ if str(ROOT / "benchmarks") not in sys.path:
 import silent_production_bugs_24_bench as bench  # noqa: E402
 
 
-def test_all_24_silent_bugs_caught_with_zero_false_positives():
+def test_all_24_silent_bugs_caught_with_zero_false_positives() -> None:
     metrics, sarif = bench.evaluate_suite_and_build_sarif()
     assert metrics["total_bug_classes"] == 24
     assert metrics["true_positives_caught"] == 24
@@ -29,7 +32,7 @@ def test_all_24_silent_bugs_caught_with_zero_false_positives():
     assert sarif_info["findings_count"] == 24
 
 
-def test_benchmark_latency_and_markdown_rendering():
+def test_benchmark_latency_and_markdown_rendering() -> None:
     report, sarif = bench.run_all(warmup=1, repeats=5)
     assert report["latency_benchmark"]["p50_ms"] > 0.0
     assert report["sarif_validation"]["valid_sarif_2_1_0"] is True
