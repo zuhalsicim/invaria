@@ -1,0 +1,274 @@
+{
+  "metadata": {
+    "timestamp_utc": "2026-12-27T13:37:45.647428+00:00",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10"
+  },
+  "detection_summary": {
+    "total_bug_classes": 24,
+    "true_positives_caught": 24,
+    "false_negatives_missed": 0,
+    "true_negatives_repaired_clean": 24,
+    "false_positives_on_repaired": 0,
+    "detection_recall": 1.0,
+    "precision": 1.0,
+    "f1_score": 1.0
+  },
+  "sarif_validation": {
+    "valid_sarif_2_1_0": true,
+    "rules_count": 24,
+    "findings_count": 24,
+    "payload_bytes": 15203
+  },
+  "latency_benchmark": {
+    "warmup_runs": 3,
+    "timed_runs": 25,
+    "p50_ms": 1.137,
+    "p95_ms": 1.656,
+    "min_ms": 0.984,
+    "max_ms": 2.688,
+    "checks_per_sec_p50": 42224
+  },
+  "cases": [
+    {
+      "rule_id": "INV-001",
+      "category": "sql_3vl",
+      "cwe": "CWE-704",
+      "severity": "error",
+      "title": "SQL NOT IN returns empty set on NULL subquery",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got [], expected [2]",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-002",
+      "category": "sql_3vl",
+      "cwe": "CWE-682",
+      "severity": "warning",
+      "title": "COUNT(col) silently drops NULL rows vs COUNT(*)",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got 2, expected 3",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-003",
+      "category": "sql_3vl",
+      "cwe": "CWE-682",
+      "severity": "error",
+      "title": "Excluded-middle predicate drops NULL rows in 3VL",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got 2, expected 3",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-004",
+      "category": "sql_3vl",
+      "cwe": "CWE-682",
+      "severity": "error",
+      "title": "Flipped CASE WHEN negation maps NULL to wrong branch",
+      "buggy_caught": true,
+      "buggy_diagnostic": "row 3 mapped to 10, expected 20",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-005",
+      "category": "ieee754_sciml",
+      "cwe": "CWE-682",
+      "severity": "warning",
+      "title": "Negative zero (-0.0) sign bit erased by == 0.0 check",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got +0.0, expected -0.0",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-006",
+      "category": "ieee754_sciml",
+      "cwe": "CWE-682",
+      "severity": "error",
+      "title": "Python Timsort silently breaks order when NaN is present",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got [3.0, nan, 1.0, 2.0]",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-007",
+      "category": "ieee754_sciml",
+      "cwe": "CWE-682",
+      "severity": "error",
+      "title": "One-pass variance suffers catastrophic cancellation at 1e9",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got 0.0, expected 0.666667",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-008",
+      "category": "ieee754_sciml",
+      "cwe": "CWE-190",
+      "severity": "error",
+      "title": "Unshifted Log-Sum-Exp overflows to +Inf on logit=800",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got inf",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-009",
+      "category": "http_time",
+      "cwe": "CWE-20",
+      "severity": "error",
+      "title": "Retry-After accepts NaN/Inf/negative sleep durations",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got [nan, inf, -5.0, 12.0]",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-010",
+      "category": "http_time",
+      "cwe": "CWE-682",
+      "severity": "error",
+      "title": "RFC-5322 -0000 HTTP-date yields naive datetime failing UTC subtraction",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got False",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-011",
+      "category": "http_time",
+      "cwe": "CWE-400",
+      "severity": "warning",
+      "title": "Exponential retry backoff missing upper cap (1e6s stall)",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got 1048576.0s, cap is 30.0s",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-012",
+      "category": "http_time",
+      "cwe": "CWE-682",
+      "severity": "warning",
+      "title": "Naive local wall-clock subtraction doubles DST elapsed duration",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got 7200.0s, expected 3600.0s",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-013",
+      "category": "compiler_parser",
+      "cwe": "CWE-172",
+      "severity": "error",
+      "title": "Callable parser strips whitespace before literal '0'",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got 'col0', expected 'col 0'",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-014",
+      "category": "compiler_parser",
+      "cwe": "CWE-682",
+      "severity": "error",
+      "title": "ONNX function inlining fails to remap internal read of formal output",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got ['call0_out_a', 'out_a']",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-015",
+      "category": "compiler_parser",
+      "cwe": "CWE-704",
+      "severity": "error",
+      "title": "ONNX function lowering leaves unbound optional ref_attr_name on top-level node",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got ['UNBOUND:opt_axis']",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-016",
+      "category": "compiler_parser",
+      "cwe": "CWE-704",
+      "severity": "error",
+      "title": "ONNX function lowering unconditionally strips non-default operator domain",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got ''",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-017",
+      "category": "concurrency_state",
+      "cwe": "CWE-362",
+      "severity": "error",
+      "title": "Concurrent read-modify-write on shard .meta drops tombstone update",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got 1 tombstones, expected 2",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-018",
+      "category": "concurrency_state",
+      "cwe": "CWE-664",
+      "severity": "warning",
+      "title": "Mutable default list leaks state across independent calls",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got ([1], [1, 2])",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-019",
+      "category": "concurrency_state",
+      "cwe": "CWE-328",
+      "severity": "error",
+      "title": "Unambiguous tuple cache key collides under naive string concatenation",
+      "buggy_caught": true,
+      "buggy_diagnostic": "keys collided: False",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-020",
+      "category": "concurrency_state",
+      "cwe": "CWE-193",
+      "severity": "warning",
+      "title": "Off-by-one exclusive slice drops final element of inclusive window",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got [20, 30]",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-021",
+      "category": "security_serialization",
+      "cwe": "CWE-20",
+      "severity": "error",
+      "title": "json.dumps(allow_nan=True) emits non-RFC-8259 NaN token",
+      "buggy_caught": true,
+      "buggy_diagnostic": "non-standard NaN emitted",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-022",
+      "category": "security_serialization",
+      "cwe": "CWE-22",
+      "severity": "error",
+      "title": "Prefix startswith() path check allows sibling directory traversal",
+      "buggy_caught": true,
+      "buggy_diagnostic": "traversal allowed=True",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-023",
+      "category": "security_serialization",
+      "cwe": "CWE-1236",
+      "severity": "warning",
+      "title": "Unescaped '=' prefix enables CSV spreadsheet formula injection",
+      "buggy_caught": true,
+      "buggy_diagnostic": "got \"=CMD|' /C calc'!A0\"",
+      "repaired_passed": true
+    },
+    {
+      "rule_id": "INV-024",
+      "category": "security_serialization",
+      "cwe": "CWE-178",
+      "severity": "warning",
+      "title": "lower() fails Unicode Eszett case-insensitive comparison vs casefold()",
+      "buggy_caught": true,
+      "buggy_diagnostic": "match=False",
+      "repaired_passed": true
+    }
+  ]
+}

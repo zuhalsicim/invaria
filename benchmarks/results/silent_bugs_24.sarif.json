@@ -1,0 +1,883 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Invaria",
+          "version": "1.0.0",
+          "informationUri": "https://github.com/zuhalsicim/invaria",
+          "rules": [
+            {
+              "id": "INV-001",
+              "name": "SQLNOTINreturnsemptysetonNULLsubquery",
+              "shortDescription": {
+                "text": "SQL NOT IN returns empty set on NULL subquery"
+              },
+              "properties": {
+                "category": "sql_3vl",
+                "tags": [
+                  "sql_3vl",
+                  "CWE-704"
+                ]
+              }
+            },
+            {
+              "id": "INV-002",
+              "name": "COUNT(col)silentlydropsNULLrowsvsCOUNT(*)",
+              "shortDescription": {
+                "text": "COUNT(col) silently drops NULL rows vs COUNT(*)"
+              },
+              "properties": {
+                "category": "sql_3vl",
+                "tags": [
+                  "sql_3vl",
+                  "CWE-682"
+                ]
+              }
+            },
+            {
+              "id": "INV-003",
+              "name": "Excluded-middlepredicatedropsNULLrowsin3VL",
+              "shortDescription": {
+                "text": "Excluded-middle predicate drops NULL rows in 3VL"
+              },
+              "properties": {
+                "category": "sql_3vl",
+                "tags": [
+                  "sql_3vl",
+                  "CWE-682"
+                ]
+              }
+            },
+            {
+              "id": "INV-004",
+              "name": "FlippedCASEWHENnegationmapsNULLtowrongbranch",
+              "shortDescription": {
+                "text": "Flipped CASE WHEN negation maps NULL to wrong branch"
+              },
+              "properties": {
+                "category": "sql_3vl",
+                "tags": [
+                  "sql_3vl",
+                  "CWE-682"
+                ]
+              }
+            },
+            {
+              "id": "INV-005",
+              "name": "Negativezero(-0.0)signbiterasedby==0.0check",
+              "shortDescription": {
+                "text": "Negative zero (-0.0) sign bit erased by == 0.0 check"
+              },
+              "properties": {
+                "category": "ieee754_sciml",
+                "tags": [
+                  "ieee754_sciml",
+                  "CWE-682"
+                ]
+              }
+            },
+            {
+              "id": "INV-006",
+              "name": "PythonTimsortsilentlybreaksorderwhenNaNispresent",
+              "shortDescription": {
+                "text": "Python Timsort silently breaks order when NaN is present"
+              },
+              "properties": {
+                "category": "ieee754_sciml",
+                "tags": [
+                  "ieee754_sciml",
+                  "CWE-682"
+                ]
+              }
+            },
+            {
+              "id": "INV-007",
+              "name": "One-passvariancesufferscatastrophiccancellationa",
+              "shortDescription": {
+                "text": "One-pass variance suffers catastrophic cancellation at 1e9"
+              },
+              "properties": {
+                "category": "ieee754_sciml",
+                "tags": [
+                  "ieee754_sciml",
+                  "CWE-682"
+                ]
+              }
+            },
+            {
+              "id": "INV-008",
+              "name": "UnshiftedLog-Sum-Expoverflowsto+Infonlogit=800",
+              "shortDescription": {
+                "text": "Unshifted Log-Sum-Exp overflows to +Inf on logit=800"
+              },
+              "properties": {
+                "category": "ieee754_sciml",
+                "tags": [
+                  "ieee754_sciml",
+                  "CWE-190"
+                ]
+              }
+            },
+            {
+              "id": "INV-009",
+              "name": "Retry-AfteracceptsNaN/Inf/negativesleepdurations",
+              "shortDescription": {
+                "text": "Retry-After accepts NaN/Inf/negative sleep durations"
+              },
+              "properties": {
+                "category": "http_time",
+                "tags": [
+                  "http_time",
+                  "CWE-20"
+                ]
+              }
+            },
+            {
+              "id": "INV-010",
+              "name": "RFC-5322-0000HTTP-dateyieldsnaivedatetimefailing",
+              "shortDescription": {
+                "text": "RFC-5322 -0000 HTTP-date yields naive datetime failing UTC subtraction"
+              },
+              "properties": {
+                "category": "http_time",
+                "tags": [
+                  "http_time",
+                  "CWE-682"
+                ]
+              }
+            },
+            {
+              "id": "INV-011",
+              "name": "Exponentialretrybackoffmissinguppercap(1e6sstall",
+              "shortDescription": {
+                "text": "Exponential retry backoff missing upper cap (1e6s stall)"
+              },
+              "properties": {
+                "category": "http_time",
+                "tags": [
+                  "http_time",
+                  "CWE-400"
+                ]
+              }
+            },
+            {
+              "id": "INV-012",
+              "name": "Naivelocalwall-clocksubtractiondoublesDSTelapsed",
+              "shortDescription": {
+                "text": "Naive local wall-clock subtraction doubles DST elapsed duration"
+              },
+              "properties": {
+                "category": "http_time",
+                "tags": [
+                  "http_time",
+                  "CWE-682"
+                ]
+              }
+            },
+            {
+              "id": "INV-013",
+              "name": "Callableparserstripswhitespacebeforeliteral'0'",
+              "shortDescription": {
+                "text": "Callable parser strips whitespace before literal '0'"
+              },
+              "properties": {
+                "category": "compiler_parser",
+                "tags": [
+                  "compiler_parser",
+                  "CWE-172"
+                ]
+              }
+            },
+            {
+              "id": "INV-014",
+              "name": "ONNXfunctioninliningfailstoremapinternalreadoffo",
+              "shortDescription": {
+                "text": "ONNX function inlining fails to remap internal read of formal output"
+              },
+              "properties": {
+                "category": "compiler_parser",
+                "tags": [
+                  "compiler_parser",
+                  "CWE-682"
+                ]
+              }
+            },
+            {
+              "id": "INV-015",
+              "name": "ONNXfunctionloweringleavesunboundoptionalref_att",
+              "shortDescription": {
+                "text": "ONNX function lowering leaves unbound optional ref_attr_name on top-level node"
+              },
+              "properties": {
+                "category": "compiler_parser",
+                "tags": [
+                  "compiler_parser",
+                  "CWE-704"
+                ]
+              }
+            },
+            {
+              "id": "INV-016",
+              "name": "ONNXfunctionloweringunconditionallystripsnon-def",
+              "shortDescription": {
+                "text": "ONNX function lowering unconditionally strips non-default operator domain"
+              },
+              "properties": {
+                "category": "compiler_parser",
+                "tags": [
+                  "compiler_parser",
+                  "CWE-704"
+                ]
+              }
+            },
+            {
+              "id": "INV-017",
+              "name": "Concurrentread-modify-writeonshard.metadropstomb",
+              "shortDescription": {
+                "text": "Concurrent read-modify-write on shard .meta drops tombstone update"
+              },
+              "properties": {
+                "category": "concurrency_state",
+                "tags": [
+                  "concurrency_state",
+                  "CWE-362"
+                ]
+              }
+            },
+            {
+              "id": "INV-018",
+              "name": "Mutabledefaultlistleaksstateacrossindependentcal",
+              "shortDescription": {
+                "text": "Mutable default list leaks state across independent calls"
+              },
+              "properties": {
+                "category": "concurrency_state",
+                "tags": [
+                  "concurrency_state",
+                  "CWE-664"
+                ]
+              }
+            },
+            {
+              "id": "INV-019",
+              "name": "Unambiguoustuplecachekeycollidesundernaivestring",
+              "shortDescription": {
+                "text": "Unambiguous tuple cache key collides under naive string concatenation"
+              },
+              "properties": {
+                "category": "concurrency_state",
+                "tags": [
+                  "concurrency_state",
+                  "CWE-328"
+                ]
+              }
+            },
+            {
+              "id": "INV-020",
+              "name": "Off-by-oneexclusiveslicedropsfinalelementofinclu",
+              "shortDescription": {
+                "text": "Off-by-one exclusive slice drops final element of inclusive window"
+              },
+              "properties": {
+                "category": "concurrency_state",
+                "tags": [
+                  "concurrency_state",
+                  "CWE-193"
+                ]
+              }
+            },
+            {
+              "id": "INV-021",
+              "name": "json.dumps(allow_nan=True)emitsnon-RFC-8259NaNto",
+              "shortDescription": {
+                "text": "json.dumps(allow_nan=True) emits non-RFC-8259 NaN token"
+              },
+              "properties": {
+                "category": "security_serialization",
+                "tags": [
+                  "security_serialization",
+                  "CWE-20"
+                ]
+              }
+            },
+            {
+              "id": "INV-022",
+              "name": "Prefixstartswith()pathcheckallowssiblingdirector",
+              "shortDescription": {
+                "text": "Prefix startswith() path check allows sibling directory traversal"
+              },
+              "properties": {
+                "category": "security_serialization",
+                "tags": [
+                  "security_serialization",
+                  "CWE-22"
+                ]
+              }
+            },
+            {
+              "id": "INV-023",
+              "name": "Unescaped'='prefixenablesCSVspreadsheetformulain",
+              "shortDescription": {
+                "text": "Unescaped '=' prefix enables CSV spreadsheet formula injection"
+              },
+              "properties": {
+                "category": "security_serialization",
+                "tags": [
+                  "security_serialization",
+                  "CWE-1236"
+                ]
+              }
+            },
+            {
+              "id": "INV-024",
+              "name": "lower()failsUnicodeEszettcase-insensitivecompari",
+              "shortDescription": {
+                "text": "lower() fails Unicode Eszett case-insensitive comparison vs casefold()"
+              },
+              "properties": {
+                "category": "security_serialization",
+                "tags": [
+                  "security_serialization",
+                  "CWE-178"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "INV-001",
+          "level": "error",
+          "message": {
+            "text": "SQL NOT IN returns empty set on NULL subquery (got [], expected [2])"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "6ca015e3f9fd79a8"
+          }
+        },
+        {
+          "ruleId": "INV-002",
+          "level": "warning",
+          "message": {
+            "text": "COUNT(col) silently drops NULL rows vs COUNT(*) (got 2, expected 3)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "4746fc49942dbf9d"
+          }
+        },
+        {
+          "ruleId": "INV-003",
+          "level": "error",
+          "message": {
+            "text": "Excluded-middle predicate drops NULL rows in 3VL (got 2, expected 3)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "21fa063eb7022a80"
+          }
+        },
+        {
+          "ruleId": "INV-004",
+          "level": "error",
+          "message": {
+            "text": "Flipped CASE WHEN negation maps NULL to wrong branch (row 3 mapped to 10, expected 20)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "e1b36c8c01a594ca"
+          }
+        },
+        {
+          "ruleId": "INV-005",
+          "level": "warning",
+          "message": {
+            "text": "Negative zero (-0.0) sign bit erased by == 0.0 check (got +0.0, expected -0.0)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "94a97c93564b638f"
+          }
+        },
+        {
+          "ruleId": "INV-006",
+          "level": "error",
+          "message": {
+            "text": "Python Timsort silently breaks order when NaN is present (got [3.0, nan, 1.0, 2.0])"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "493d0bc1b3995ad2"
+          }
+        },
+        {
+          "ruleId": "INV-007",
+          "level": "error",
+          "message": {
+            "text": "One-pass variance suffers catastrophic cancellation at 1e9 (got 0.0, expected 0.666667)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "e18624c84fb825ce"
+          }
+        },
+        {
+          "ruleId": "INV-008",
+          "level": "error",
+          "message": {
+            "text": "Unshifted Log-Sum-Exp overflows to +Inf on logit=800 (got inf)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "4b56ff8426ccf712"
+          }
+        },
+        {
+          "ruleId": "INV-009",
+          "level": "error",
+          "message": {
+            "text": "Retry-After accepts NaN/Inf/negative sleep durations (got [nan, inf, -5.0, 12.0])"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "127b65418b07398b"
+          }
+        },
+        {
+          "ruleId": "INV-010",
+          "level": "error",
+          "message": {
+            "text": "RFC-5322 -0000 HTTP-date yields naive datetime failing UTC subtraction (got False)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "ffba4601646d01df"
+          }
+        },
+        {
+          "ruleId": "INV-011",
+          "level": "warning",
+          "message": {
+            "text": "Exponential retry backoff missing upper cap (1e6s stall) (got 1048576.0s, cap is 30.0s)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "6add3f17ab290880"
+          }
+        },
+        {
+          "ruleId": "INV-012",
+          "level": "warning",
+          "message": {
+            "text": "Naive local wall-clock subtraction doubles DST elapsed duration (got 7200.0s, expected 3600.0s)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "652f9bfd5737d087"
+          }
+        },
+        {
+          "ruleId": "INV-013",
+          "level": "error",
+          "message": {
+            "text": "Callable parser strips whitespace before literal '0' (got 'col0', expected 'col 0')"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 13
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "d3d5cb7c3907e98a"
+          }
+        },
+        {
+          "ruleId": "INV-014",
+          "level": "error",
+          "message": {
+            "text": "ONNX function inlining fails to remap internal read of formal output (got ['call0_out_a', 'out_a'])"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "ef695e5e745db8cb"
+          }
+        },
+        {
+          "ruleId": "INV-015",
+          "level": "error",
+          "message": {
+            "text": "ONNX function lowering leaves unbound optional ref_attr_name on top-level node (got ['UNBOUND:opt_axis'])"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "596d0f54720617ac"
+          }
+        },
+        {
+          "ruleId": "INV-016",
+          "level": "error",
+          "message": {
+            "text": "ONNX function lowering unconditionally strips non-default operator domain (got '')"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 16
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "0830f8200d24567c"
+          }
+        },
+        {
+          "ruleId": "INV-017",
+          "level": "error",
+          "message": {
+            "text": "Concurrent read-modify-write on shard .meta drops tombstone update (got 1 tombstones, expected 2)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 17
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "24f859fc31641744"
+          }
+        },
+        {
+          "ruleId": "INV-018",
+          "level": "warning",
+          "message": {
+            "text": "Mutable default list leaks state across independent calls (got ([1], [1, 2]))"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "bd8c72a621e6b7da"
+          }
+        },
+        {
+          "ruleId": "INV-019",
+          "level": "error",
+          "message": {
+            "text": "Unambiguous tuple cache key collides under naive string concatenation (keys collided: False)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "57015d2ada820a45"
+          }
+        },
+        {
+          "ruleId": "INV-020",
+          "level": "warning",
+          "message": {
+            "text": "Off-by-one exclusive slice drops final element of inclusive window (got [20, 30])"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "9dcca8b68c3ef34c"
+          }
+        },
+        {
+          "ruleId": "INV-021",
+          "level": "error",
+          "message": {
+            "text": "json.dumps(allow_nan=True) emits non-RFC-8259 NaN token (non-standard NaN emitted)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "1cba677c81dfc6d2"
+          }
+        },
+        {
+          "ruleId": "INV-022",
+          "level": "error",
+          "message": {
+            "text": "Prefix startswith() path check allows sibling directory traversal (traversal allowed=True)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 22
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "b59402965e7342b1"
+          }
+        },
+        {
+          "ruleId": "INV-023",
+          "level": "warning",
+          "message": {
+            "text": "Unescaped '=' prefix enables CSV spreadsheet formula injection (got \"=CMD|' /C calc'!A0\")"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 23
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "db6772d32a143db1"
+          }
+        },
+        {
+          "ruleId": "INV-024",
+          "level": "warning",
+          "message": {
+            "text": "lower() fails Unicode Eszett case-insensitive comparison vs casefold() (match=False)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/silent_production_bugs_24_bench.py"
+                },
+                "region": {
+                  "startLine": 24
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "eb13d317c2a3b5dc"
+          }
+        }
+      ]
+    }
+  ]
+}
