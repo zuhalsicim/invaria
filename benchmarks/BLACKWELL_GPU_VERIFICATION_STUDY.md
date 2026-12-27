@@ -232,3 +232,28 @@ Under neutral-atom erasure bias (`p_erasure = 0.18`, unheralded `p_pauli = 0.008
 | `7` | `2.68e-3` | `6.00e-5` | `44.58x` |
 | `9` | `7.90e-4` | `7.50e-6` | **`105.33x`** |
 | `11` | `2.60e-4` (`52/200k`) | **`0.0` (`0/200k`)** | **`> 52x` (zero observed errors)** |
+
+---
+
+## 9. Federated Clinical Non-IID Minority-Site Collapse & DP-SGD `bf16` Sensitivity Violations (`Blackwell sm_120`)
+
+Raw JSON artifact: [benchmarks/artifacts/blackwell_sm120_wave8_fed_clinical_2026_12_27.json](artifacts/blackwell_sm120_wave8_fed_clinical_2026_12_27.json) (`NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb`, `sm_120`, `PyTorch 2.13.0+cu130`).
+
+### A. Multi-Hospital Non-IID Federated Risk Model (`3` Urban `n = 2,200` + `2` Specialty `n = 180`)
+
+| Aggregation Strategy | Global AUROC | Urban AUROC Range | Worst-Site AUROC | Worst-Site ECE | Worst-Site Sens (`0.5`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Sample-weighted `FedAvg` | `0.6474` | `0.802 - 0.829` | **`0.4364`** (`specialty_2`) | **`0.2693`** | **`0.0541`** |
+| Equal-site `FedAvg` | `0.7256` | `0.689 - 0.724` | **`0.6886`** (`+25.2` pts) | `0.2033` | **`0.1413`** |
+| Equal-site `FedProx` (`mu = 0.25`) | `0.7221` | `0.686 - 0.722` | `0.6861` (`+25.0` pts) | **`0.1891`** (`-30%`) | `0.1196` |
+
+### B. DP-SGD Per-Sample `L2` Clipping Precision Audit (`16,384` Gradients, `d = 1,024`, `C = 1.0`)
+
+| Clipping Precision | Gradients Violating `||g_clip||_2 > C` | Max True `fp64` Clipped Norm | Effective Sensitivity Inflation | Batch Mean Rel `L2` Err |
+| :--- | :---: | :---: | :---: | ---: |
+| `fp64` | `0.00%` | `1.000000` | `1.000000x` | `2.31e-16` |
+| `fp32` | **`0.00%`** | **`1.000000`** | **`1.000000x`** | `3.09e-7` |
+| `fp16` | **`29.72%`** (`4,870 / 16,384`) | `1.000882` | `1.000882x` | `4.09e-4` |
+| `bf16` | **`30.04%`** (`4,922 / 16,384`) | **`1.006493`** | **`1.006493x` (`+0.65%`)** | `3.42e-3` (`11,048x`) |
+
+Under native `bf16` clipping, rounding the scaling factor `C / ||g||_2` upward causes `30.04%` of per-sample gradients to exceed the clipping bound `C = 1.0` by up to `+0.65%`, silently breaking the Gaussian mechanism `L2`-sensitivity bound assumed by `(\epsilon, \delta)` privacy accounting. Computing per-sample norms and clipping in `fp32` eliminates all `4,922` violations.

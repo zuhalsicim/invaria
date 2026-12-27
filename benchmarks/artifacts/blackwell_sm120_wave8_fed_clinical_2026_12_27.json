@@ -1,0 +1,156 @@
+{
+  "status": "ok",
+  "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
+  "compute_capability": [
+    12,
+    0
+  ],
+  "vram_gb": 47.38,
+  "torch_version": "2.13.0+cu130",
+  "federated_clinical_hospitals": {
+    "fedavg_sample_weighted": {
+      "global_auroc": 0.6474,
+      "global_ece": 0.0877,
+      "worst_site_auroc": 0.4364,
+      "worst_site_ece": 0.2693,
+      "worst_site_sens_at_05": 0.0541,
+      "per_site": {
+        "urban_1": {
+          "auroc": 0.8018,
+          "ece": 0.1157,
+          "sens_at_05": 0.1685
+        },
+        "urban_2": {
+          "auroc": 0.8065,
+          "ece": 0.1097,
+          "sens_at_05": 0.1262
+        },
+        "urban_3": {
+          "auroc": 0.8286,
+          "ece": 0.1195,
+          "sens_at_05": 0.2
+        },
+        "specialty_1": {
+          "auroc": 0.5118,
+          "ece": 0.1998,
+          "sens_at_05": 0.075
+        },
+        "specialty_2": {
+          "auroc": 0.4364,
+          "ece": 0.2693,
+          "sens_at_05": 0.0541
+        }
+      }
+    },
+    "fedavg_equal_site": {
+      "global_auroc": 0.7256,
+      "global_ece": 0.1006,
+      "worst_site_auroc": 0.6886,
+      "worst_site_ece": 0.2033,
+      "worst_site_sens_at_05": 0.1413,
+      "per_site": {
+        "urban_1": {
+          "auroc": 0.6966,
+          "ece": 0.0948,
+          "sens_at_05": 0.1413
+        },
+        "urban_2": {
+          "auroc": 0.7239,
+          "ece": 0.117,
+          "sens_at_05": 0.2136
+        },
+        "urban_3": {
+          "auroc": 0.6886,
+          "ece": 0.1176,
+          "sens_at_05": 0.2526
+        },
+        "specialty_1": {
+          "auroc": 0.8384,
+          "ece": 0.2033,
+          "sens_at_05": 0.1437
+        },
+        "specialty_2": {
+          "auroc": 0.7022,
+          "ece": 0.1365,
+          "sens_at_05": 0.3243
+        }
+      }
+    },
+    "fedprox_equal_site": {
+      "global_auroc": 0.7221,
+      "global_ece": 0.1018,
+      "worst_site_auroc": 0.6861,
+      "worst_site_ece": 0.1891,
+      "worst_site_sens_at_05": 0.1196,
+      "per_site": {
+        "urban_1": {
+          "auroc": 0.6942,
+          "ece": 0.1021,
+          "sens_at_05": 0.1196
+        },
+        "urban_2": {
+          "auroc": 0.7218,
+          "ece": 0.1162,
+          "sens_at_05": 0.199
+        },
+        "urban_3": {
+          "auroc": 0.6861,
+          "ece": 0.1211,
+          "sens_at_05": 0.2211
+        },
+        "specialty_1": {
+          "auroc": 0.8353,
+          "ece": 0.1891,
+          "sens_at_05": 0.125
+        },
+        "specialty_2": {
+          "auroc": 0.6996,
+          "ece": 0.1451,
+          "sens_at_05": 0.2853
+        }
+      }
+    }
+  },
+  "dpsgd_clipping_precision_audit": {
+    "fp64": {
+      "samples": 16384,
+      "clip_C": 1.0,
+      "sq_norm_overflow_zeroed_count": 0,
+      "sq_norm_overflow_frac": 0.0,
+      "sensitivity_bound_violation_frac": 0.0,
+      "max_true_clipped_norm": 1.0,
+      "sensitivity_inflation_x": 1.0,
+      "batch_mean_rel_l2_err": 2.305e-16
+    },
+    "fp32": {
+      "samples": 16384,
+      "clip_C": 1.0,
+      "sq_norm_overflow_zeroed_count": 0,
+      "sq_norm_overflow_frac": 0.0,
+      "sensitivity_bound_violation_frac": 0.0,
+      "max_true_clipped_norm": 1.0,
+      "sensitivity_inflation_x": 1.0,
+      "batch_mean_rel_l2_err": 3.094e-07
+    },
+    "fp16": {
+      "samples": 16384,
+      "clip_C": 1.0,
+      "sq_norm_overflow_zeroed_count": 0,
+      "sq_norm_overflow_frac": 0.0,
+      "sensitivity_bound_violation_frac": 0.29724,
+      "max_true_clipped_norm": 1.000882,
+      "sensitivity_inflation_x": 1.000882,
+      "batch_mean_rel_l2_err": 0.0004087
+    },
+    "bf16": {
+      "samples": 16384,
+      "clip_C": 1.0,
+      "sq_norm_overflow_zeroed_count": 0,
+      "sq_norm_overflow_frac": 0.0,
+      "sensitivity_bound_violation_frac": 0.30042,
+      "max_true_clipped_norm": 1.006493,
+      "sensitivity_inflation_x": 1.006493,
+      "batch_mean_rel_l2_err": 0.0034183
+    }
+  }
+}
