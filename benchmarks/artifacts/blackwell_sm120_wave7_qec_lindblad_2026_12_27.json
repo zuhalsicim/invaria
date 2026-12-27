@@ -1,0 +1,176 @@
+{
+  "status": "ok",
+  "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
+  "compute_capability": [
+    12,
+    0
+  ],
+  "vram_gb": 47.38,
+  "torch_version": "2.13.0+cu130",
+  "rydberg_6q_lindblad": {
+    "rk4_fp64_ref": {
+      "trace_err": 0.0,
+      "hermiticity_err": 0.0,
+      "min_eigenvalue": 1.3078e-07,
+      "negative_eig_mass": 0.0,
+      "frob_err_vs_fp64_rk4": 0.0,
+      "wall_ms": 729.98,
+      "steps": 400
+    },
+    "rk4_fp32_ieee": {
+      "trace_err": 2.5175e-07,
+      "hermiticity_err": 0.0,
+      "min_eigenvalue": 1.3078e-07,
+      "negative_eig_mass": 0.0,
+      "frob_err_vs_fp64_rk4": 1.8443e-07,
+      "wall_ms": 763.96,
+      "steps": 400
+    },
+    "rk4_tf32": {
+      "trace_err": 0.00043369,
+      "hermiticity_err": 0.0,
+      "min_eigenvalue": 1.3096e-07,
+      "negative_eig_mass": 0.0,
+      "frob_err_vs_fp64_rk4": 0.00029508,
+      "wall_ms": 564.51,
+      "steps": 400
+    },
+    "rk4_fp16": {
+      "trace_err": 0.00088578,
+      "hermiticity_err": 0.0,
+      "min_eigenvalue": -5.8548e-08,
+      "negative_eig_mass": 5.8548e-08,
+      "frob_err_vs_fp64_rk4": 0.0015783,
+      "wall_ms": 679.57,
+      "steps": 400
+    },
+    "rk4_bf16": {
+      "trace_err": 0.006382,
+      "hermiticity_err": 0.0,
+      "min_eigenvalue": -0.00077395,
+      "negative_eig_mass": 0.00086631,
+      "frob_err_vs_fp64_rk4": 0.026257,
+      "wall_ms": 671.14,
+      "steps": 400
+    },
+    "euler_fp64_dt005": {
+      "trace_err": 2.2204e-16,
+      "hermiticity_err": 0.0,
+      "min_eigenvalue": -5.6353e-05,
+      "negative_eig_mass": 5.6353e-05,
+      "frob_err_vs_fp64_rk4": 0.033879,
+      "wall_ms": 120.79,
+      "steps": 400
+    },
+    "euler_fp64_dt020": {
+      "trace_err": 4.4409e-16,
+      "hermiticity_err": 0.0,
+      "min_eigenvalue": -2620.6,
+      "negative_eig_mass": 2664.1,
+      "frob_err_vs_fp64_rk4": 3706.2,
+      "wall_ms": 30.39,
+      "steps": 100
+    },
+    "kraus_cptp_fp32": {
+      "trace_err": 3.3668e-08,
+      "hermiticity_err": 1.4851e-06,
+      "min_eigenvalue": 1.334e-07,
+      "negative_eig_mass": 0.0,
+      "frob_err_vs_fp64_rk4": 0.0022361,
+      "wall_ms": 162.37,
+      "steps": 400
+    },
+    "kraus_cptp_bf16": {
+      "trace_err": 0.0023206,
+      "hermiticity_err": 0.049745,
+      "min_eigenvalue": -0.0066082,
+      "negative_eig_mass": 0.016462,
+      "frob_err_vs_fp64_rk4": 0.28742,
+      "wall_ms": 134.69,
+      "steps": 400
+    }
+  },
+  "erasure_qec_200k_shots": {
+    "pe_0.08_pp_0.004": {
+      "d3": {
+        "blind_p_L": 0.00584,
+        "erasure_aware_p_L": 0.0013525,
+        "suppression_x": 4.32
+      },
+      "d5": {
+        "blind_p_L": 0.000785,
+        "erasure_aware_p_L": 4.75e-05,
+        "suppression_x": 16.53
+      },
+      "d7": {
+        "blind_p_L": 0.00011,
+        "erasure_aware_p_L": 0.0,
+        "suppression_x": 109999993.58
+      },
+      "d9": {
+        "blind_p_L": 2e-05,
+        "erasure_aware_p_L": 0.0,
+        "suppression_x": 19999999.49
+      },
+      "d11": {
+        "blind_p_L": 0.0,
+        "erasure_aware_p_L": 0.0,
+        "suppression_x": 0.0
+      }
+    },
+    "pe_0.12_pp_0.006": {
+      "d3": {
+        "blind_p_L": 0.012075,
+        "erasure_aware_p_L": 0.003085,
+        "suppression_x": 3.91
+      },
+      "d5": {
+        "blind_p_L": 0.00243,
+        "erasure_aware_p_L": 0.000155,
+        "suppression_x": 15.68
+      },
+      "d7": {
+        "blind_p_L": 0.000445,
+        "erasure_aware_p_L": 2e-05,
+        "suppression_x": 22.25
+      },
+      "d9": {
+        "blind_p_L": 0.000175,
+        "erasure_aware_p_L": 0.0,
+        "suppression_x": 174999993.76
+      },
+      "d11": {
+        "blind_p_L": 3e-05,
+        "erasure_aware_p_L": 0.0,
+        "suppression_x": 29999999.24
+      }
+    },
+    "pe_0.18_pp_0.008": {
+      "d3": {
+        "blind_p_L": 0.027115,
+        "erasure_aware_p_L": 0.00756,
+        "suppression_x": 3.59
+      },
+      "d5": {
+        "blind_p_L": 0.008065,
+        "erasure_aware_p_L": 0.000695,
+        "suppression_x": 11.6
+      },
+      "d7": {
+        "blind_p_L": 0.002675,
+        "erasure_aware_p_L": 6e-05,
+        "suppression_x": 44.58
+      },
+      "d9": {
+        "blind_p_L": 0.00079,
+        "erasure_aware_p_L": 7.5e-06,
+        "suppression_x": 105.33
+      },
+      "d11": {
+        "blind_p_L": 0.00026,
+        "erasure_aware_p_L": 0.0,
+        "suppression_x": 260000000.71
+      }
+    }
+  }
+}

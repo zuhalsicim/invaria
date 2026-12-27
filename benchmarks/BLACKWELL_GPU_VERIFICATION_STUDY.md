@@ -198,3 +198,37 @@ Because `bf16` rounding breaks symplectic time-reversibility without acceleratin
 | `bf16_matmul` | `65.42` | `83.29` | `75.72` | **`0.496`** |
 
 Under `TF32`, the optimizer minimizes the truncated-lattice surrogate forces down to `fmax = 1.49e-3` and declares convergence, while the true `fp64` residual force on the relaxed crystal remains `0.722` (`486x` larger than reported and `430x` worse than elementwise `fp32`).
+
+---
+
+## 8. Open-System Rydberg Lindblad Positivity & Neutral-Atom Erasure QEC (`Blackwell sm_120`)
+
+Raw JSON artifact: [benchmarks/artifacts/blackwell_sm120_wave7_qec_lindblad_2026_12_27.json](artifacts/blackwell_sm120_wave7_qec_lindblad_2026_12_27.json) (`NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb`, `sm_120`, `PyTorch 2.13.0+cu130`).
+
+### A. 6-Qubit (`64 x 64`) Rydberg-Chain Lindblad Evolution (`T = 2.0`, Decay + Dephasing)
+
+| Integrator & Precision | Wall Time | Trace Err `|Tr(rho) - 1|` | Hermiticity Err | Min Eigenvalue `lambda_min` | Neg Eigenvalue Mass | Frobenius Err vs `RK4 fp64` |
+| :--- | :---: | ---: | ---: | ---: | ---: | ---: |
+| `rk4_fp64_ref` (`dt=0.005`) | `730 ms` | `0.0` | `0.0` | `+1.31e-7` | `0.0` | `0.0` |
+| `rk4_fp32_ieee` (`dt=0.005`) | `764 ms` | `2.52e-7` | `0.0` | `+1.31e-7` | `0.0` | `1.84e-7` |
+| `rk4_tf32` (`dt=0.005`) | `565 ms` | `4.34e-4` | `0.0` | `+1.31e-7` | `0.0` | `2.95e-4` (`1,600x`) |
+| `rk4_fp16` (`dt=0.005`) | `680 ms` | `8.86e-4` | `0.0` | **`-5.85e-8`** | `5.85e-8` | `1.58e-3` |
+| `rk4_bf16` (`dt=0.005`) | `671 ms` | `6.38e-3` | `0.0` | **`-7.74e-4`** | `8.66e-4` | `2.63e-2` (`142,368x`) |
+| `euler_fp64` (`dt=0.005`) | `121 ms` | `2.22e-16` | `0.0` | **`-5.64e-5`** | `5.64e-5` | `3.39e-2` |
+| `euler_fp64` (`dt=0.020`) | `30 ms` | **`4.44e-16` (passes)** | `0.0` | **`-2,620.6`** | **`2,664.1`** | **`3,706.2`** |
+| `kraus_cptp_fp32` (`dt=0.005`) | **`162 ms` (`4.7x` faster)** | `3.37e-8` | `1.49e-6` | **`+1.33e-7`** | **`0.0`** | `2.24e-3` |
+| `kraus_cptp_bf16` (`dt=0.005`) | `135 ms` | `2.32e-3` | **`4.97e-2`** | **`-6.61e-3`** | `1.65e-2` | `2.87e-1` |
+
+Forward Euler at `dt = 0.020` preserves `Tr(rho) = 1` to `4.44e-16` while its density-matrix eigenvalues explode to `-2,620.6`, demonstrating why checking trace conservation without `lambda_min(rho) >= 0` misses catastrophic unphysical states. The Kraus CPTP channel in `fp32` runs `4.7x` faster than `RK4 fp32` with zero negative probability, whereas casting even the Kraus form to `bf16` breaks both Hermiticity (`0.050`) and positivity (`-6.61e-3`).
+
+### B. Neutral-Atom Erasure-Aware vs Erasure-Blind QEC Decoding (`200,000` Shots on Blackwell `sm_120`)
+
+Under neutral-atom erasure bias (`p_erasure = 0.18`, unheralded `p_pauli = 0.008`), feeding hardware erasure flags into MAP decoding suppresses logical error rate `P_L` exponentially faster with distance `d`:
+
+| Distance `d` | Erasure-Blind `P_L` | Erasure-Aware `P_L` | Logical Error Suppression |
+| :---: | ---: | ---: | ---: |
+| `3` | `2.71e-2` | `7.56e-3` | `3.59x` |
+| `5` | `8.07e-3` | `6.95e-4` | `11.60x` |
+| `7` | `2.68e-3` | `6.00e-5` | `44.58x` |
+| `9` | `7.90e-4` | `7.50e-6` | **`105.33x`** |
+| `11` | `2.60e-4` (`52/200k`) | **`0.0` (`0/200k`)** | **`> 52x` (zero observed errors)** |
