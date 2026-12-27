@@ -44,6 +44,7 @@ def test_pyproject_dependabot_devcontainer_and_workflows_v1_hygiene() -> None:
     assert proj["version"] == "1.2.0"
     assert "control plane" not in proj["description"].lower()
     assert proj["urls"]["Homepage"] == "https://zuhalsicimkaradavut.com/invaria/"
+
     def _pkg_names(reqs: list[str]) -> set[str]:
         return {
             r.split(">=")[0].split("==")[0].split("<")[0].split("[")[0].strip().lower()
