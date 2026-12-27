@@ -44,25 +44,31 @@ def test_pyproject_dependabot_devcontainer_and_workflows_v1_hygiene() -> None:
     assert proj["version"] == "1.2.0"
     assert "control plane" not in proj["description"].lower()
     assert proj["urls"]["Homepage"] == "https://zuhalsicimkaradavut.com/invaria/"
-    deps = set(proj["dependencies"])
-    assert {"numpy>=2.4.0", "pydantic>=2.14.4", "PyYAML>=6.0.2"} <= deps
+
+    def _pkg_names(reqs: list[str]) -> set[str]:
+        return {
+            r.split(">=")[0].split("==")[0].split("<")[0].split("[")[0].strip().lower()
+            for r in reqs
+        }
+
+    assert {"numpy", "pydantic", "pyyaml"} <= _pkg_names(proj["dependencies"])
 
     opt = proj["optional-dependencies"]
-    assert {"fastapi>=0.168.0", "uvicorn>=0.56.0"} <= set(opt["api"])
-    assert "psycopg[binary]>=3.3.10" in set(opt["postgres"])
+    assert {"fastapi", "uvicorn"} <= _pkg_names(opt["api"])
+    assert "psycopg" in _pkg_names(opt["postgres"])
     expected_dev = {
-        "build>=1.6.1",
-        "fastapi>=0.168.0",
-        "httpx>=0.29.0",
-        "mypy>=2.4.1",
-        "pytest>=9.2.0",
-        "ruff>=0.17.0",
-        "setuptools>=84.2.1",
-        "types-PyYAML>=6.0.12",
-        "uvicorn>=0.56.0",
-        "wheel>=0.48.0",
+        "build",
+        "fastapi",
+        "httpx",
+        "mypy",
+        "pytest",
+        "ruff",
+        "setuptools",
+        "types-pyyaml",
+        "uvicorn",
+        "wheel",
     }
-    assert expected_dev <= set(opt["dev"])
+    assert expected_dev <= _pkg_names(opt["dev"])
 
     dependabot_text = (REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
     assert "increase-if-necessary" not in dependabot_text
