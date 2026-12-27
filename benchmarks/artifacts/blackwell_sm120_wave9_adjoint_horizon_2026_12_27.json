@@ -1,0 +1,315 @@
+{
+  "status": "ok",
+  "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
+  "compute_capability": [
+    12,
+    0
+  ],
+  "vram_gb": 47.38,
+  "torch_version": "2.13.0+cu130",
+  "burgers_1d_adjoint_horizon": {
+    "T_10": {
+      "fp64": {
+        "wall_ms": 8.47,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.0,
+        "grad_u0_cosine_sim": 1.0,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 0.0,
+        "grad_nu_sign_preserved": true
+      },
+      "fp32": {
+        "wall_ms": 10.81,
+        "finite": true,
+        "grad_u0_rel_l2_err": 1.7443e-07,
+        "grad_u0_cosine_sim": 1.0,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 1.1709e-07,
+        "grad_nu_sign_preserved": true
+      },
+      "fp16": {
+        "wall_ms": 11.43,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.0040503,
+        "grad_u0_cosine_sim": 0.999993,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 0.0002915,
+        "grad_nu_sign_preserved": true
+      },
+      "bf16": {
+        "wall_ms": 9.55,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.046241,
+        "grad_u0_cosine_sim": 0.998931,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 0.0014974,
+        "grad_nu_sign_preserved": true
+      }
+    },
+    "T_50": {
+      "fp64": {
+        "wall_ms": 46.75,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.0,
+        "grad_u0_cosine_sim": 1.0,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 0.0,
+        "grad_nu_sign_preserved": true
+      },
+      "fp32": {
+        "wall_ms": 41.11,
+        "finite": true,
+        "grad_u0_rel_l2_err": 3.0907e-07,
+        "grad_u0_cosine_sim": 1.0,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 8.2137e-08,
+        "grad_nu_sign_preserved": true
+      },
+      "fp16": {
+        "wall_ms": 42.45,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.021483,
+        "grad_u0_cosine_sim": 0.9998,
+        "grad_u0_sign_flip_frac": 0.0078,
+        "grad_nu_rel_err": 0.011231,
+        "grad_nu_sign_preserved": true
+      },
+      "bf16": {
+        "wall_ms": 41.17,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.22629,
+        "grad_u0_cosine_sim": 0.974815,
+        "grad_u0_sign_flip_frac": 0.0703,
+        "grad_nu_rel_err": 0.074039,
+        "grad_nu_sign_preserved": true
+      }
+    },
+    "T_150": {
+      "fp64": {
+        "wall_ms": 117.29,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.0,
+        "grad_u0_cosine_sim": 1.0,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 0.0,
+        "grad_nu_sign_preserved": true
+      },
+      "fp32": {
+        "wall_ms": 126.09,
+        "finite": true,
+        "grad_u0_rel_l2_err": 3.6088e-07,
+        "grad_u0_cosine_sim": 1.0,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 8.5441e-08,
+        "grad_nu_sign_preserved": true
+      },
+      "fp16": {
+        "wall_ms": 144.94,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.043664,
+        "grad_u0_cosine_sim": 0.999351,
+        "grad_u0_sign_flip_frac": 0.0156,
+        "grad_nu_rel_err": 0.036223,
+        "grad_nu_sign_preserved": true
+      },
+      "bf16": {
+        "wall_ms": 126.3,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.51098,
+        "grad_u0_cosine_sim": 0.885052,
+        "grad_u0_sign_flip_frac": 0.1797,
+        "grad_nu_rel_err": 0.43268,
+        "grad_nu_sign_preserved": true
+      }
+    },
+    "T_300": {
+      "fp64": {
+        "wall_ms": 242.61,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.0,
+        "grad_u0_cosine_sim": 1.0,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 0.0,
+        "grad_nu_sign_preserved": true
+      },
+      "fp32": {
+        "wall_ms": 228.34,
+        "finite": true,
+        "grad_u0_rel_l2_err": 6.5538e-07,
+        "grad_u0_cosine_sim": 1.0,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 3.9621e-07,
+        "grad_nu_sign_preserved": true
+      },
+      "fp16": {
+        "wall_ms": 238.63,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.10813,
+        "grad_u0_cosine_sim": 0.996173,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 0.10297,
+        "grad_nu_sign_preserved": true
+      },
+      "bf16": {
+        "wall_ms": 227.96,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.7718,
+        "grad_u0_cosine_sim": 0.637061,
+        "grad_u0_sign_flip_frac": 0.3047,
+        "grad_nu_rel_err": 0.39401,
+        "grad_nu_sign_preserved": true
+      }
+    },
+    "T_500": {
+      "fp64": {
+        "wall_ms": 486.22,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.0,
+        "grad_u0_cosine_sim": 1.0,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 0.0,
+        "grad_nu_sign_preserved": true
+      },
+      "fp32": {
+        "wall_ms": 365.97,
+        "finite": true,
+        "grad_u0_rel_l2_err": 1.6349e-06,
+        "grad_u0_cosine_sim": 1.0,
+        "grad_u0_sign_flip_frac": 0.0,
+        "grad_nu_rel_err": 8.7346e-07,
+        "grad_nu_sign_preserved": true
+      },
+      "fp16": {
+        "wall_ms": 426.71,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.14208,
+        "grad_u0_cosine_sim": 0.997059,
+        "grad_u0_sign_flip_frac": 0.0156,
+        "grad_nu_rel_err": 0.046149,
+        "grad_nu_sign_preserved": true
+      },
+      "bf16": {
+        "wall_ms": 468.89,
+        "finite": true,
+        "grad_u0_rel_l2_err": 0.97383,
+        "grad_u0_cosine_sim": 0.231426,
+        "grad_u0_sign_flip_frac": 0.5078,
+        "grad_nu_rel_err": 0.1891,
+        "grad_nu_sign_preserved": true
+      }
+    }
+  },
+  "neural_ode_rk4_adjoint": {
+    "T_40": {
+      "fp64": {
+        "wall_ms": 41.72,
+        "finite": true,
+        "grad_rel_l2_err": 0.0,
+        "grad_cosine_sim": 1.0,
+        "grad_sign_flip_frac": 0.0
+      },
+      "fp32_ieee": {
+        "wall_ms": 137.09,
+        "finite": true,
+        "grad_rel_l2_err": 3.3446e-07,
+        "grad_cosine_sim": 1.0,
+        "grad_sign_flip_frac": 0.0
+      },
+      "tf32": {
+        "wall_ms": 40.16,
+        "finite": true,
+        "grad_rel_l2_err": 0.000303,
+        "grad_cosine_sim": 1.0,
+        "grad_sign_flip_frac": 0.0
+      },
+      "fp16": {
+        "wall_ms": 213.92,
+        "finite": true,
+        "grad_rel_l2_err": 0.0036881,
+        "grad_cosine_sim": 0.999993,
+        "grad_sign_flip_frac": 0.0001
+      },
+      "bf16": {
+        "wall_ms": 170.33,
+        "finite": true,
+        "grad_rel_l2_err": 0.034052,
+        "grad_cosine_sim": 0.99942,
+        "grad_sign_flip_frac": 0.0024
+      }
+    },
+    "T_120": {
+      "fp64": {
+        "wall_ms": 106.08,
+        "finite": true,
+        "grad_rel_l2_err": 0.0,
+        "grad_cosine_sim": 1.0,
+        "grad_sign_flip_frac": 0.0
+      },
+      "fp32_ieee": {
+        "wall_ms": 147.31,
+        "finite": true,
+        "grad_rel_l2_err": 5.6127e-07,
+        "grad_cosine_sim": 1.0,
+        "grad_sign_flip_frac": 0.0
+      },
+      "tf32": {
+        "wall_ms": 136.9,
+        "finite": true,
+        "grad_rel_l2_err": 0.00051587,
+        "grad_cosine_sim": 1.0,
+        "grad_sign_flip_frac": 0.0
+      },
+      "fp16": {
+        "wall_ms": 114.96,
+        "finite": true,
+        "grad_rel_l2_err": 0.0062307,
+        "grad_cosine_sim": 0.999981,
+        "grad_sign_flip_frac": 0.0
+      },
+      "bf16": {
+        "wall_ms": 125.34,
+        "finite": true,
+        "grad_rel_l2_err": 0.083936,
+        "grad_cosine_sim": 0.997359,
+        "grad_sign_flip_frac": 0.0066
+      }
+    },
+    "T_240": {
+      "fp64": {
+        "wall_ms": 231.82,
+        "finite": true,
+        "grad_rel_l2_err": 0.0,
+        "grad_cosine_sim": 1.0,
+        "grad_sign_flip_frac": 0.0
+      },
+      "fp32_ieee": {
+        "wall_ms": 321.07,
+        "finite": true,
+        "grad_rel_l2_err": 8.3161e-07,
+        "grad_cosine_sim": 1.0,
+        "grad_sign_flip_frac": 0.0
+      },
+      "tf32": {
+        "wall_ms": 233.22,
+        "finite": true,
+        "grad_rel_l2_err": 0.00071361,
+        "grad_cosine_sim": 1.0,
+        "grad_sign_flip_frac": 0.0
+      },
+      "fp16": {
+        "wall_ms": 226.74,
+        "finite": true,
+        "grad_rel_l2_err": 0.010025,
+        "grad_cosine_sim": 0.99995,
+        "grad_sign_flip_frac": 0.0
+      },
+      "bf16": {
+        "wall_ms": 234.34,
+        "finite": true,
+        "grad_rel_l2_err": 0.3014,
+        "grad_cosine_sim": 0.972486,
+        "grad_sign_flip_frac": 0.0114
+      }
+    }
+  }
+}

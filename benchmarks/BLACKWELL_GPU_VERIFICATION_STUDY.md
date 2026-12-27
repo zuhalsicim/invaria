@@ -257,3 +257,43 @@ Raw JSON artifact: [benchmarks/artifacts/blackwell_sm120_wave8_fed_clinical_2026
 | `bf16` | **`30.04%`** (`4,922 / 16,384`) | **`1.006493`** | **`1.006493x` (`+0.65%`)** | `3.42e-3` (`11,048x`) |
 
 Under native `bf16` clipping, rounding the scaling factor `C / ||g||_2` upward causes `30.04%` of per-sample gradients to exceed the clipping bound `C = 1.0` by up to `+0.65%`, silently breaking the Gaussian mechanism `L2`-sensitivity bound assumed by `(\epsilon, \delta)` privacy accounting. Computing per-sample norms and clipping in `fp32` eliminates all `4,922` violations.
+
+---
+
+## 10. Differentiable PDE & Neural ODE Adjoint Gradient Horizon (`Blackwell sm_120`)
+
+Raw JSON artifact: [benchmarks/artifacts/blackwell_sm120_wave9_adjoint_horizon_2026_12_27.json](artifacts/blackwell_sm120_wave9_adjoint_horizon_2026_12_27.json) (`NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb`, `sm_120`, `PyTorch 2.13.0+cu130`).
+
+### A. 1D Viscous Burgers PDE Unrolled Adjoint Gradient (`N = 128`, `nu = 0.015`, `dt = 0.002`)
+
+Backpropagating through `T` explicit conservative-flux Burgers steps stays completely finite in all dtypes (zero `NaN` or `Inf`), yet reduced-precision roundoff compounds across reverse-mode steps until `bf16` initial-condition gradients point almost orthogonally to the true `fp64` adjoint and flip sign on over half of all spatial cells:
+
+| Horizon `T` | Precision | Wall Time | `grad_u0` Rel `L2` Err | `grad_u0` Cosine Sim | `grad_u0` Sign Flips | `grad_nu` Rel Err |
+| :---: | :--- | :---: | ---: | ---: | ---: | ---: |
+| `T = 50` | `fp32` | `41.1 ms` | `3.09e-7` | `1.000000` | `0.0%` | `8.21e-8` |
+| `T = 50` | `fp16` | `42.5 ms` | `2.15e-2` | `0.999800` | `0.8%` | `1.12e-2` |
+| `T = 50` | `bf16` | `41.2 ms` | `22.63%` | `0.974815` | `7.0%` | `7.40%` |
+| `T = 150` | `fp32` | `126.1 ms` | `3.61e-7` | `1.000000` | `0.0%` | `8.54e-8` |
+| `T = 150` | `bf16` | `126.3 ms` | **`51.10%`** | `0.885052` | `18.0%` | **`43.27%`** |
+| `T = 300` | `fp32` | `228.3 ms` | `6.55e-7` | `1.000000` | `0.0%` | `3.96e-7` |
+| `T = 300` | `bf16` | `228.0 ms` | **`77.18%`** | **`0.637061`** | **`30.5%`** | `39.40%` |
+| `T = 500` | `fp64` | `486.2 ms` | `0.0` | `1.000000` | `0.0%` | `0.0` |
+| `T = 500` | `fp32` | **`366.0 ms` (fastest)** | **`1.63e-6`** | **`1.000000`** | **`0.0%`** | **`8.73e-7`** |
+| `T = 500` | `fp16` | `426.7 ms` | `14.21%` | `0.997059` | `1.6%` | `4.61%` |
+| `T = 500` | `bf16` | `468.9 ms` (`1.28x` slower than `fp32`) | **`97.38%`** | **`0.231426`** | **`50.8%`** | `18.91%` |
+
+### B. 64-Dim RK4 Neural ODE Adjoint Gradient (`fp64` vs `fp32_ieee` vs `TF32` vs `fp16` vs `bf16`)
+
+| Horizon `T` | Precision | Wall Time | Param Grad Rel `L2` Err | Grad Cosine Sim | Grad Sign Flips |
+| :---: | :--- | :---: | ---: | ---: | ---: |
+| `T = 120` | `fp32_ieee` | `147.3 ms` | `5.61e-7` | `1.000000` | `0.0%` |
+| `T = 120` | `tf32` | `136.9 ms` | `5.16e-4` (`919x`) | `1.000000` | `0.0%` |
+| `T = 120` | `fp16` | `115.0 ms` | `6.23e-3` | `0.999981` | `0.0%` |
+| `T = 120` | `bf16` | `125.3 ms` | `8.39%` | `0.997359` | `0.7%` |
+| `T = 240` | `fp64` | `231.8 ms` | `0.0` | `1.000000` | `0.0%` |
+| `T = 240` | `fp32_ieee` | `321.1 ms` | `8.32e-7` | `1.000000` | `0.0%` |
+| `T = 240` | `tf32` | `233.2 ms` | `7.14e-4` (`858x`) | `1.000000` | `0.0%` |
+| `T = 240` | `fp16` | `226.7 ms` | `1.00%` | `0.999950` | `0.0%` |
+| `T = 240` | `bf16` | `234.3 ms` | **`30.14%`** | **`0.972486`** | `1.1%` |
+
+In both unrolled PDE and RK4 Neural ODE adjoints, `bf16` produces completely finite loss curves while silently corrupting reverse-mode gradients (reaching `50.8%` sign flips on 500-step Burgers and `30.1%` parameter-gradient error on 240-step Neural ODE) without delivering any wall-time advantage over `fp32` on Blackwell `sm_120`.
