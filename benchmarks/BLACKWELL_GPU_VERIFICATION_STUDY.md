@@ -190,7 +190,7 @@ Because `bf16` rounding breaks symplectic time-reversibility without acceleratin
 
 ### B. Sheared Periodic Crystal Relaxation (`orb-models#185` Cu Supercell, `400` Steps) & Closed-Loop Work
 
-| Mode | Initial Max Force Err vs `fp64` | Reported `fmax` After `400` Steps | True `fp64` `fmax` After `400` Steps | Closed-Loop Work `|oint F.dr|` |
+| Mode | Initial Max Force Err vs `fp64` | Reported `fmax` After `400` Steps | True `fp64` `fmax` After `400` Steps | Closed-Loop Work `|loop F.dr|` |
 | :--- | ---: | ---: | ---: | ---: |
 | `fp64` | `1.36e-12` | `3.36e-12` | `3.00e-12` | `6.89e-11` |
 | `fp32_elemwise` (`#185` fix) | `6.57e-4` | `1.58e-3` | `1.68e-3` | `1.83e-6` |
