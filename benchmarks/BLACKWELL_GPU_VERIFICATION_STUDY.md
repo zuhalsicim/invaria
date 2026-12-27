@@ -103,3 +103,34 @@ Evaluating `Qwen/Qwen2.5-Coder-7B-Instruct` and `Qwen/Qwen2.5-Coder-32B-Instruct
 | `0.0056` | `0.021267` | `0.018400` | `0.017200` | `0.011067` | `0.007800` | Below threshold (`2.7x` suppression `d=3 -> d=11`) |
 | `0.0080` | `0.042600` | `0.046600` | `0.051800` | `0.053133` | `0.056067` | Above threshold |
 | `0.0104` | `0.061600` | `0.088067` | `0.122800` | `0.141000` | `0.161533` | Above threshold |
+
+---
+
+## 5. Blackwell (`sm_120`) TF32 Sheared-Cell Cliff, Batch Non-Associativity, and RK4 Order Collapse
+
+Raw JSON artifact: [benchmarks/artifacts/blackwell_tf32_and_fp_matrix_2026_12_27.json](artifacts/blackwell_tf32_and_fp_matrix_2026_12_27.json) (`NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb`, `compute_capability = 12.0`, `PyTorch 2.13.0+cu130`, `CUDA 13.0`).
+
+### A. Periodic Lattice Shift-to-Cartesian TF32 Error (`orbital-materials/orb-models#185`)
+
+Evaluated on the exact sheared Cu supercell (`48` atoms, `5,760` edges, supercell matrix `[[1, 0, 0], [9, 2, 0], [13, 11, 6]]`) and across `n = 27..20,000` shift vectors with `torch.set_float32_matmul_precision("high")` (TF32 active on Blackwell):
+
+| Path | `n = 5,760` Cu Supercell Max Error vs `fp64` (`A`) | `n = 27..20,000` Range Max Error (`A`) | Behavior under `float32-high` |
+| :--- | ---: | ---: | :--- |
+| `unit_shifts.mm(cell)` (`main`) | `0.054375` | `0.081250` to `0.090625` | TF32 tensor cores truncate sheared cell shifts (`~2,620x` worse than IEEE `fp32`) |
+| `torch.bmm((1, N, 3), (1, 3, 3))` | `0.054375` | `0.081250` to `0.090625` | Same TF32 truncation when batch dimension is `1` and `N >= 27` |
+| `torch.bmm((N, 1, 3), (N, 3, 3))` | `1.953e-5` | `2.197e-5` to `3.418e-5` | Per-edge `1 x 3` contraction stays in IEEE `fp32` (`compute_differentiable_edge_vectors` layout) |
+| `_shifts_to_cartesian` (elementwise, PR `#185`) | `2.075e-5` | `2.197e-5` to `3.906e-5` | Matches `float32-highest` across every edge count |
+
+### B. Batch-Size Non-Associativity and `batch=1 -> batch=2` TF32 Cliff (`512 x 512` Matmul)
+
+| Mode | `b = 1` vs `fp64` Max Abs | `b = 2` vs `b = 1` Max Abs | Divergent Lanes (`b = 2` vs `b = 1`) | `b = 64` vs `fp64` Max Abs |
+| :--- | ---: | ---: | :---: | ---: |
+| `fp32_ieee` (`allow_tf32=False`) | `3.76e-7` | `1.07e-6` | `444 / 512` | `6.68e-7` |
+| `tf32_on` (`float32-high`) | `3.76e-7` | `1.06e-3` (`2,828x` jump) | `512 / 512` | `1.06e-3` |
+
+- At `batch = 1`, cuBLAS dispatches a non-TF32 GEMV kernel (`3.76e-7` error vs `fp64`); increasing batch size to `2` flips dispatch onto TF32 tensor cores, multiplying error by `2,828x` across all `512` output lanes.
+
+### C. Radiative-Diffusion Stencil Absorption (`288.15 K + 1e-5 K`, `100` Steps) & RK4 Order Collapse (`PhiFlow#219`)
+
+- **Climate stencil (`256^2` to `4096^2`):** Raw `fp32` absorbs `100.6%` of the `+1e-3 K` signal (`raw_delta = -6.1e-6 K`), `bf16` diverges `151x` (`-0.15 K`), and `fp16` diverges `99x` (`+0.10 K`); perturbation form (`0.0 + dT`) cuts `fp32` relative error to `1e-6`.
+- **RK4 convergence (`h = 0.2 -> 0.025`, skew-symmetric oscillator):** `fp64` cleanly separates order `4.000` (fixed) from `3.000` (`PhiFlow#219` stage-4 `rhs2` bug); `fp32` fixed order drops to `2.380` once roundoff overtakes truncation at `h = 0.025`; `bf16` yields observed order `-0.393` for both buggy and fixed integrators, completely hiding the algorithmic bug.
