@@ -140,28 +140,33 @@ Evaluated on the exact sheared Cu supercell (`48` atoms, `5,760` edges, supercel
 ## 6. 3D `D3Q19` LBM Perturbation Form (`delta-f`), `raytrax#118` Blackwell AD, and `SE(3)` Translation Cliffs
 
 Raw JSON artifacts:
+- [benchmarks/artifacts/blackwell_sm120_wave3_se3_d3q19_2026_12_27.json](artifacts/blackwell_sm120_wave3_se3_d3q19_2026_12_27.json) (`NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb`, `sm_120`, `50.87 GiB`, `PyTorch 2.13.0+cu130`, `Warp 1.20.1`)
 - [benchmarks/artifacts/rtx3050_sm86_d3q19_deltaf_2026_12_27.json](artifacts/rtx3050_sm86_d3q19_deltaf_2026_12_27.json) (`NVIDIA GeForce RTX 3050 Laptop GPU`, `sm_86`, `Warp 1.20.1`, `96 x 48 x 48` = `221,184` cells, `400` steps)
 - [benchmarks/artifacts/blackwell_raytrax118_and_3d_2026_12_27.json](artifacts/blackwell_raytrax118_and_3d_2026_12_27.json) (`NVIDIA RTX PRO 6000 Blackwell MIG 2g.48gb`, `sm_120`, `JAX 0.12.2`, `Warp 1.20.1`)
-- [benchmarks/artifacts/se3_and_triangle_precision_2026_12_27.json](artifacts/se3_and_triangle_precision_2026_12_27.json) (`PyTorch 2.16.0`)
+- [benchmarks/artifacts/se3_and_triangle_precision_2026_12_27.json](artifacts/se3_and_triangle_precision_2026_12_27.json) (`PyTorch 2.16.0` reference)
 
-### A. 3D `D3Q19` Kolmogorov Shear Flow: Raw `fp32` Stagnation vs Perturbation `g_i = f_i - w_i` (`RTX 3050 sm_86`)
+### A. 3D `D3Q19` Kolmogorov Shear Flow: Raw `fp32` Stagnation vs Perturbation `g_i = f_i - w_i` (Blackwell `sm_120` & Ampere `sm_86`)
 
-Storing standard full distributions `f_i = w_i + g_i` in `float32` places an `O(1)` rest-weight floor under every velocity update. Storing only the algebraic perturbation `g_i = f_i - w_i` eliminates low-Mach absorption at identical `float32` GPU throughput (`6.0x` to `7.1x` faster than `float64`):
+Storing standard full distributions `f_i = w_i + g_i` in `float32` places an `O(1)` rest-weight floor under every velocity update. Storing only the algebraic perturbation `g_i = f_i - w_i` yields bit-identical numerical gains across both architectures while reaching **`6,644.5 MLUPS` (`10.94x` faster than `fp64`, and ~3% faster than raw `fp32`)** on Blackwell `sm_120`:
 
-| Target Speed `u` | Raw `fp32` Vel Rel `L2` Err | Perturbation `delta-f` `fp32` Rel `L2` Err | Accuracy Gain | Mass Drift (`Raw fp32 -> delta-f fp32`) | `delta-f fp32` MLUPS (`vs fp64`) |
-| :---: | ---: | ---: | ---: | :---: | ---: |
-| `1e-2` | `2.163e-5` | `3.009e-6` | `7.2x` | `5.53e-6 -> 1.28e-10` | `547.8` (`7.08x`) |
-| `1e-3` | `1.115e-4` | `1.117e-6` | `99.8x` | `2.52e-6 -> 4.21e-11` | `531.8` (`6.13x`) |
-| `1e-4` | `3.126e-3` | `9.216e-7` | `3,391.5x` | `6.06e-7 -> 1.36e-13` | `515.8` (`5.93x`) |
-| `1e-5` | `1.990e-1` (`19.9%`) | `2.753e-6` | `72,293x` | `6.26e-7 -> 1.03e-14` | `554.6` (`6.40x`) |
-| `1e-6` | `1.000e+0` (`100.0%` loss) | `1.943e-6` | `514,584x` | `3.58e-7 -> 2.20e-15` | `517.7` (`5.96x`) |
+| Target Speed `u` | Raw `fp32` Vel Rel `L2` Err | Perturbation `delta-f` `fp32` Rel `L2` Err | Accuracy Gain | Mass Drift (`Raw -> delta-f`) | Blackwell `sm_120` `delta-f` MLUPS (`vs fp64`) | RTX 3050 `sm_86` `delta-f` MLUPS (`vs fp64`) |
+| :---: | ---: | ---: | ---: | :---: | ---: | ---: |
+| `1e-2` | `2.163e-5` | `3.009e-6` | `7.2x` | `5.53e-6 -> 1.28e-10` | `6,635.1` (`10.92x`) | `547.8` (`7.08x`) |
+| `1e-3` | `1.115e-4` | `1.117e-6` | `99.8x` | `2.52e-6 -> 4.21e-11` | `6,644.5` (`10.94x`) | `531.8` (`6.13x`) |
+| `1e-4` | `3.126e-3` | `9.216e-7` | `3,391.5x` | `6.06e-7 -> 1.36e-13` | `6,626.8` (`10.91x`) | `515.8` (`5.93x`) |
+| `1e-5` | `1.990e-1` (`19.9%`) | `2.753e-6` | `72,293x` | `6.26e-7 -> 1.03e-14` | `6,622.9` (`10.90x`) | `554.6` (`6.40x`) |
+| `1e-6` | `1.000e+0` (`100.0%` loss) | `1.943e-6` | `514,584x` | `3.58e-7 -> 2.20e-15` | `6,183.9` (`10.18x`) | `517.7` (`5.96x`) |
 
 ### B. `proximafusion/raytrax#118` and 3D `D3Q19` `fp64` Probe on Real Blackwell (`sm_120`)
 
 - **`raytrax#118` (`JAX 0.12.2`, Blackwell `sm_120`):** On a 64-point `vmap` `absorption_coefficient` benchmark, `PR #118` reverse-mode `grad` ran at `1,233.74 us` median (`main`: `1,250.94 us`) with finite forward and `grad_B`/`grad_T` values at exact ECRH resonance (`B = 2.450657 T`, `140 GHz`, `N_par = 0.2`) and `400/400` exact-zero points finite across a `100,000`-point `q = 2` `float64` sweep (`1.264 ms` vs `1.203 ms`).
 - **3D `D3Q19` TRT cylinder (`299 x 49 x 49`, `fp64`, `Warp 1.20.1` on Blackwell `sm_120`):** `108.784 MLUPS` (`2.64 s` for `400` steps, `stable = True`), empirically reflecting RTX PRO 6000 Blackwell's 1/64 `fp64` rate relative to `12,644.8 MLUPS` `fp32` 2D throughput and reinforcing why `delta-f` perturbation form matters on `fp32`-dominant GPUs.
 
-### C. `SE(3)` Translation Cancellation (`256` Atoms) and `SO(3)` `L = 2` Equivariance
+### C. Live Blackwell `sm_120` `SE(3)` Translation Cancellation, Triangle Multiplicative Update, and `SO(3)` `L = 2` Equivariance
 
-- **Expanded Gram distance (`||x_i||^2 + ||x_j||^2 - 2 x_i . x_j`) vs direct `||x_i - x_j||`:** At a `1,000 A` coordinate offset, expanded Gram error reaches `0.500 A` in `fp32` (`5,435x` worse than direct `9.2e-5 A`), `128.0 A` in `bf16` (`11.9%` negative squared distances), and `NaN` in `fp16`. At `10,000 A`, `fp32` expanded Gram error reaches `8.000 A` versus `9.98e-4 A` direct (`8,016x`).
-- **`SO(3)` `L = 2` spherical-harmonic tensor equivariance (`8` Haar-random rotations, `2,048` vectors):** max equivariance residual is `2.22e-15` (`fp64`), `8.34e-7` (`fp32`), `4.88e-3` (`fp16`), and `4.69e-2` (`bf16`).
+- **Expanded Gram distance (`||x_i||^2 + ||x_j||^2 - 2 x_i . x_j`) vs direct `||x_i - x_j||` (`256` atoms, Blackwell `sm_120`):**
+  - Even at **`0 A` offset**, `tf32` expanded Gram hits `1.381 A` max error (`197,302x` worse than direct `7e-6 A`).
+  - At **`1,000 A` offset**, expanded Gram reaches `0.500 A` (`fp32_ieee`), **`48.161 A` (`tf32`, `14.99%` negative squared distances, `523,491x` worse than direct `9.2e-5 A`)**, `128.0 A` (`bf16`), and `NaN` (`fp16`).
+  - At **`10,000 A` offset**, expanded Gram reaches `7.218 A` (`fp32_ieee`), **`447.678 A` (`tf32`, `52.4%` negative squared distances)**, `1,443.35 A` (`bf16`), and `NaN` (`fp16`) versus `9.98e-4 A` direct (`fp32`).
+- **AlphaFold / Boltz Triangle Multiplicative Update (Blackwell `sm_120`):** Under a `100x` outlier activation, max error jumps from `0.0147` (`fp32_ieee`) to **`9.336` (`tf32`, `635x`)**, `15.329` (`fp16`), and **`116.47` (`bf16`, `7,927x`)**.
+- **`SO(3)` `L = 2` spherical-harmonic tensor equivariance (`8` Haar-random rotations, `2,048` vectors, Blackwell `sm_120`):** max equivariance residual is `2.22e-15` (`fp64`), `8.34e-7` (`fp32_ieee`), **`1.98e-3` (`tf32`, `2,374x` worse than IEEE `fp32`)**, `4.88e-3` (`fp16`), and `4.69e-2` (`bf16`).
