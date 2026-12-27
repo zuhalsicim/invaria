@@ -1,0 +1,137 @@
+{
+  "status": "ok",
+  "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
+  "compute_capability": [
+    12,
+    0
+  ],
+  "vram_gb": 50.87,
+  "jax_version": "0.12.2",
+  "jax_devices": [
+    "cuda:0"
+  ],
+  "raytrax_main": {
+    "shkarofsky_exact_zero_alpha": {
+      "q=0": {
+        "finite": true,
+        "real": 23952751.423128914,
+        "imag": -0.0
+      },
+      "q=1": {
+        "finite": true,
+        "real": 1.0627562458449424,
+        "imag": -0.0
+      },
+      "q=2": {
+        "finite": true,
+        "real": 0.4585341096783917,
+        "imag": 0.0
+      },
+      "q=3": {
+        "finite": true,
+        "real": 0.30547831260509944,
+        "imag": 0.0
+      },
+      "q=4": {
+        "finite": true,
+        "real": 0.2312174349190323,
+        "imag": -0.0
+      }
+    },
+    "shkarofsky_grad_exact_zero_alpha_q1_to_4": {
+      "finite": true,
+      "value": 2447971171.8133535
+    },
+    "absorption_exact_resonance": {
+      "B_mag_T": 2.450657,
+      "val": 0.006778320007744132,
+      "val_finite": true,
+      "grad_B_finite": true,
+      "grad_T_finite": true,
+      "grad_T": -0.0010203472977109065
+    },
+    "sweep_100k_q2_fp64": {
+      "all_finite": true,
+      "zero_alpha_finite_count": 400,
+      "median_ms": 1.203
+    },
+    "vmap64_absorption_blackwell": {
+      "fwd_median_us": 573.19,
+      "grad_median_us": 1250.94,
+      "fwd_all_finite": true,
+      "grad_all_finite": true
+    }
+  },
+  "raytrax_pr118": {
+    "shkarofsky_exact_zero_alpha": {
+      "q=0": {
+        "finite": true,
+        "real": 23952751.423128914,
+        "imag": -0.0
+      },
+      "q=1": {
+        "finite": true,
+        "real": 1.0627562458449424,
+        "imag": -0.0
+      },
+      "q=2": {
+        "finite": true,
+        "real": 0.4585341096783917,
+        "imag": 0.0
+      },
+      "q=3": {
+        "finite": true,
+        "real": 0.30547831260509944,
+        "imag": 0.0
+      },
+      "q=4": {
+        "finite": true,
+        "real": 0.2312174349190323,
+        "imag": -0.0
+      }
+    },
+    "shkarofsky_grad_exact_zero_alpha_q1_to_4": {
+      "finite": true,
+      "value": 2447971171.8133535
+    },
+    "absorption_exact_resonance": {
+      "B_mag_T": 2.450657,
+      "val": 0.006778320007744141,
+      "val_finite": true,
+      "grad_B_finite": true,
+      "grad_T_finite": true,
+      "grad_T": -0.0010203472977109405
+    },
+    "sweep_100k_q2_fp64": {
+      "all_finite": true,
+      "zero_alpha_finite_count": 400,
+      "median_ms": 1.264
+    },
+    "vmap64_absorption_blackwell": {
+      "fwd_median_us": 790.57,
+      "grad_median_us": 1233.74,
+      "fwd_all_finite": true,
+      "grad_all_finite": true
+    }
+  },
+  "tunnel_taught_3d_fp64_probe": {
+    "wall_s": 2.843,
+    "grid": {
+      "nx": 299,
+      "ny": 49,
+      "nz": 49,
+      "dx": 0.00836734693877551,
+      "length": 2.5018367346938777,
+      "height": 0.41,
+      "depth": 0.41,
+      "cells_across_diameter": 11.951219512195124,
+      "cylinder_cells": 5635
+    },
+    "steps": 400,
+    "seconds": 2.64,
+    "mlups_fp64": 108.784,
+    "stable": true,
+    "precision": "float64",
+    "warp_version": "1.20.1"
+  }
+}
