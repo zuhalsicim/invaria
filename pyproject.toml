@@ -19,7 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 api = [
-  "fastapi>=0.168.0",
+  "fastapi>=0.168.3",
   "uvicorn>=0.56.0",
 ]
 postgres = [
@@ -27,7 +27,7 @@ postgres = [
 ]
 dev = [
   "build>=1.6.1",
-  "fastapi>=0.168.0",
+  "fastapi>=0.168.3",
   "httpx>=0.29.0",
   "mypy>=2.4.1",
   "pytest>=9.2.0",
