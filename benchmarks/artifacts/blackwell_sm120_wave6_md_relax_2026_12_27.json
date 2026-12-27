@@ -1,0 +1,78 @@
+{
+  "status": "ok",
+  "gpu_name": "NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb",
+  "compute_capability": [
+    12,
+    0
+  ],
+  "vram_gb": 47.38,
+  "torch_version": "2.13.0+cu130",
+  "lj_256_nve_md": {
+    "fp64": {
+      "wall_s": 0.9659,
+      "steps_per_s": 2070.6,
+      "exploded": false,
+      "h0": -1494.8658,
+      "final_rel_energy_drift": 1.235e-05,
+      "max_rel_energy_drift": 1.4666e-05,
+      "temp_ratio_kf_over_k0": 0.51978,
+      "time_reversal_400step_max_pos_err": 1.6673e-14
+    },
+    "fp32": {
+      "wall_s": 0.9412,
+      "steps_per_s": 2124.8,
+      "exploded": false,
+      "h0": -1494.8658,
+      "final_rel_energy_drift": 1.9264e-05,
+      "max_rel_energy_drift": 1.9264e-05,
+      "temp_ratio_kf_over_k0": 0.52098,
+      "time_reversal_400step_max_pos_err": 1.8773e-05
+    },
+    "fp16": {
+      "wall_s": 0.9282,
+      "steps_per_s": 2154.6,
+      "exploded": false,
+      "h0": -1494.8684,
+      "final_rel_energy_drift": 0.00022779,
+      "max_rel_energy_drift": 0.0015073,
+      "temp_ratio_kf_over_k0": 0.58196,
+      "time_reversal_400step_max_pos_err": 0.15547
+    },
+    "bf16": {
+      "wall_s": 0.9756,
+      "steps_per_s": 2050.1,
+      "exploded": false,
+      "h0": -1494.001,
+      "final_rel_energy_drift": 1.2079,
+      "max_rel_energy_drift": 1.2079,
+      "temp_ratio_kf_over_k0": 10.67534,
+      "time_reversal_400step_max_pos_err": 0.23438
+    }
+  },
+  "sheared_lattice_relax_and_work": {
+    "fp64": {
+      "initial_force_max_abs_err_vs_fp64": 1.3642e-12,
+      "relaxed_400step_reported_fmax": 3.3611e-12,
+      "relaxed_400step_true_fp64_fmax": 2.9993e-12,
+      "closed_loop_work_abs": 6.8869e-11
+    },
+    "fp32_elemwise": {
+      "initial_force_max_abs_err_vs_fp64": 0.00065746,
+      "relaxed_400step_reported_fmax": 0.0015811,
+      "relaxed_400step_true_fp64_fmax": 0.0016776,
+      "closed_loop_work_abs": 1.8311e-06
+    },
+    "tf32_matmul": {
+      "initial_force_max_abs_err_vs_fp64": 0.66127,
+      "relaxed_400step_reported_fmax": 0.0014868,
+      "relaxed_400step_true_fp64_fmax": 0.72213,
+      "closed_loop_work_abs": 2.1973e-06
+    },
+    "bf16_matmul": {
+      "initial_force_max_abs_err_vs_fp64": 65.424,
+      "relaxed_400step_reported_fmax": 83.286,
+      "relaxed_400step_true_fp64_fmax": 75.72,
+      "closed_loop_work_abs": 0.496
+    }
+  }
+}

@@ -170,3 +170,31 @@ Storing standard full distributions `f_i = w_i + g_i` in `float32` places an `O(
   - At **`10,000 A` offset**, expanded Gram reaches `7.218 A` (`fp32_ieee`), **`447.678 A` (`tf32`, `52.4%` negative squared distances)**, `1,443.35 A` (`bf16`), and `NaN` (`fp16`) versus `9.98e-4 A` direct (`fp32`).
 - **AlphaFold / Boltz Triangle Multiplicative Update (Blackwell `sm_120`):** Under a `100x` outlier activation, max error jumps from `0.0147` (`fp32_ieee`) to **`9.336` (`tf32`, `635x`)**, `15.329` (`fp16`), and **`116.47` (`bf16`, `7,927x`)**.
 - **`SO(3)` `L = 2` spherical-harmonic tensor equivariance (`8` Haar-random rotations, `2,048` vectors, Blackwell `sm_120`):** max equivariance residual is `2.22e-15` (`fp64`), `8.34e-7` (`fp32_ieee`), **`1.98e-3` (`tf32`, `2,374x` worse than IEEE `fp32`)**, `4.88e-3` (`fp16`), and `4.69e-2` (`bf16`).
+
+---
+
+## 7. Molecular Dynamics NVE Heating and Sheared-Crystal `TF32` False Relaxation (`Blackwell sm_120`)
+
+Raw JSON artifact: [benchmarks/artifacts/blackwell_sm120_wave6_md_relax_2026_12_27.json](artifacts/blackwell_sm120_wave6_md_relax_2026_12_27.json) (`NVIDIA RTX PRO 6000 Blackwell Server Edition MIG 2g.48gb`, `sm_120`, `PyTorch 2.13.0+cu130`).
+
+### A. 256-Atom 3D Lennard-Jones NVE Velocity-Verlet MD (`2,000` Steps + `400`-Step Time-Reversal)
+
+| Precision | Wall Time (`2,000` Steps) | Final Rel Energy Drift `|dH / H0|` | Kinetic Temp Ratio `K_final / K_0` | `400`-Step Time-Reversal Max Pos Err |
+| :--- | :---: | ---: | :---: | ---: |
+| `fp64` | `0.966 s` (`2,071/s`) | `1.24e-5` | `0.520` (crystal) | `1.67e-14` |
+| `fp32` | `0.941 s` (`2,125/s`) | `1.93e-5` | `0.521` (crystal) | `1.88e-5` |
+| `fp16` | `0.928 s` (`2,155/s`) | `2.28e-4` (`1.51e-3` peak) | `0.582` (`+12%`) | `0.155` |
+| `bf16` | `0.976 s` (`2,050/s`) | **`1.208` (`120.8%` drift)** | **`10.675` (`20.5x` heating)** | `0.234` |
+
+Because `bf16` rounding breaks symplectic time-reversibility without accelerating small 256-atom kernels (`0.976 s` vs `0.966 s` in `fp64`), NVE dynamics suffer `120.8%` total energy drift (`97,800x` worse than `fp64`) and unphysical `20.5x` kinetic-temperature heating that melts the crystal.
+
+### B. Sheared Periodic Crystal Relaxation (`orb-models#185` Cu Supercell, `400` Steps) & Closed-Loop Work
+
+| Mode | Initial Max Force Err vs `fp64` | Reported `fmax` After `400` Steps | True `fp64` `fmax` After `400` Steps | Closed-Loop Work `|oint F.dr|` |
+| :--- | ---: | ---: | ---: | ---: |
+| `fp64` | `1.36e-12` | `3.36e-12` | `3.00e-12` | `6.89e-11` |
+| `fp32_elemwise` (`#185` fix) | `6.57e-4` | `1.58e-3` | `1.68e-3` | `1.83e-6` |
+| `tf32_matmul` (`shifts @ cell`) | `0.661` | **`1.49e-3` (reports converged)** | **`0.722` (`486x` higher)** | `2.20e-6` |
+| `bf16_matmul` | `65.42` | `83.29` | `75.72` | **`0.496`** |
+
+Under `TF32`, the optimizer minimizes the truncated-lattice surrogate forces down to `fmax = 1.49e-3` and declares convergence, while the true `fp64` residual force on the relaxed crystal remains `0.722` (`486x` larger than reported and `430x` worse than elementwise `fp32`).
