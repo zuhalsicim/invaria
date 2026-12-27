@@ -166,15 +166,12 @@ def audit_adjoint_gradient(
                 code="ADJOINT_REL_L2_EXCEEDED",
                 severity=Severity.ERROR,
                 message=(
-                    f"Adjoint relative L2 error reached {rel_l2:.4g} "
-                    f"(limit {max_rel_l2_err:.4g})."
+                    f"Adjoint relative L2 error reached {rel_l2:.4g} (limit {max_rel_l2_err:.4g})."
                 ),
                 subject="candidate_grad",
                 measured=round(rel_l2, 6) if math.isfinite(rel_l2) else 1.0e30,
                 threshold=max_rel_l2_err,
-                remediation=(
-                    "Avoid low-mantissa dtypes across multi-step differentiable unrolls."
-                ),
+                remediation=("Avoid low-mantissa dtypes across multi-step differentiable unrolls."),
             )
         )
 
