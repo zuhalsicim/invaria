@@ -1,0 +1,85 @@
+{
+  "gpu_name": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "arch": 86,
+  "warp_version": "1.20.1",
+  "grid": [
+    96,
+    48,
+    48
+  ],
+  "cells": 221184,
+  "steps": 400,
+  "tau": 0.8,
+  "sweeps": {
+    "u_1e-02": {
+      "f0": 3.4269e-05,
+      "ux64_max": 0.0074324,
+      "raw_f32_rel_l2_err": 2.1627e-05,
+      "delta_f32_rel_l2_err": 3.0088e-06,
+      "accuracy_gain_x": 7.2,
+      "mlups_fp64": 77.34,
+      "mlups_fp32_raw": 562.4,
+      "mlups_fp32_delta": 547.75,
+      "fp32_over_fp64_speedup": 7.08,
+      "mass_drift_fp64": 2.855e-14,
+      "mass_drift_fp32_raw": 5.526e-06,
+      "mass_drift_fp32_delta": 1.277e-10
+    },
+    "u_1e-03": {
+      "f0": 3.4269e-06,
+      "ux64_max": 0.00074324,
+      "raw_f32_rel_l2_err": 0.0001115,
+      "delta_f32_rel_l2_err": 1.117e-06,
+      "accuracy_gain_x": 99.8,
+      "mlups_fp64": 86.82,
+      "mlups_fp32_raw": 537.29,
+      "mlups_fp32_delta": 531.84,
+      "fp32_over_fp64_speedup": 6.13,
+      "mass_drift_fp64": 2.711e-14,
+      "mass_drift_fp32_raw": 2.516e-06,
+      "mass_drift_fp32_delta": 4.207e-11
+    },
+    "u_1e-04": {
+      "f0": 3.4269e-07,
+      "ux64_max": 7.4324e-05,
+      "raw_f32_rel_l2_err": 0.0031256,
+      "delta_f32_rel_l2_err": 9.2161e-07,
+      "accuracy_gain_x": 3391.5,
+      "mlups_fp64": 87.03,
+      "mlups_fp32_raw": 593.86,
+      "mlups_fp32_delta": 515.78,
+      "fp32_over_fp64_speedup": 5.93,
+      "mass_drift_fp64": 2.737e-14,
+      "mass_drift_fp32_raw": 6.064e-07,
+      "mass_drift_fp32_delta": 1.363e-13
+    },
+    "u_1e-05": {
+      "f0": 3.4269e-08,
+      "ux64_max": 7.4324e-06,
+      "raw_f32_rel_l2_err": 0.19902,
+      "delta_f32_rel_l2_err": 2.753e-06,
+      "accuracy_gain_x": 72293.0,
+      "mlups_fp64": 86.59,
+      "mlups_fp32_raw": 539.96,
+      "mlups_fp32_delta": 554.61,
+      "fp32_over_fp64_speedup": 6.4,
+      "mass_drift_fp64": 2.684e-14,
+      "mass_drift_fp32_raw": 6.263e-07,
+      "mass_drift_fp32_delta": 1.027e-14
+    },
+    "u_1e-06": {
+      "f0": 3.4269e-09,
+      "ux64_max": 7.4324e-07,
+      "raw_f32_rel_l2_err": 1.0,
+      "delta_f32_rel_l2_err": 1.9433e-06,
+      "accuracy_gain_x": 514583.7,
+      "mlups_fp64": 86.82,
+      "mlups_fp32_raw": 578.7,
+      "mlups_fp32_delta": 517.67,
+      "fp32_over_fp64_speedup": 5.96,
+      "mass_drift_fp64": 2.263e-14,
+      "mass_drift_fp32_raw": 3.576e-07,
+      "mass_drift_fp32_delta": 2.201e-15
+    }
+  }
+}

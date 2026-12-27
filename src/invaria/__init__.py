@@ -10,6 +10,14 @@ from typing import Any
 from invaria import adapters
 from invaria.core.array_io import as_f64_array, preserve_namespace_info
 from invaria.core.config import GateInvocationConfig, SuiteManifest
+from invaria.core.dag import (
+    DAGCache,
+    DAGNode,
+    DAGNodeRecord,
+    DAGRunReport,
+    SimulationDAG,
+    canonical_digest,
+)
 from invaria.core.models import (
     INVARIA_VERSION,
     Finding,
@@ -75,17 +83,23 @@ def gates(domain: str | None = None) -> list[GateSpec]:
 
 
 __all__ = [
+    "DAGCache",
+    "DAGNode",
+    "DAGNodeRecord",
+    "DAGRunReport",
     "Finding",
     "GateInvocationConfig",
     "GateReport",
     "GateSpec",
     "Severity",
+    "SimulationDAG",
     "SuiteManifest",
     "SuiteReport",
     "Verdict",
     "__version__",
     "adapters",
     "as_f64_array",
+    "canonical_digest",
     "check",
     "demo",
     "gates",
