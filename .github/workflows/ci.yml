@@ -34,7 +34,7 @@ jobs:
       - name: Install package, development dependencies, and zizmor
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]" zizmor
+          pip install -e ".[dev]" zizmor pytest-cov
 
       - name: Verify Apache-2.0 SPDX headers and LF line endings
         run: python scripts/check_spdx.py
@@ -51,8 +51,16 @@ jobs:
       - name: Run strict Mypy typecheck across src, tests, examples, benchmarks, and scripts
         run: mypy --strict src tests examples benchmarks scripts
 
-      - name: Run Pytest verification suite
-        run: pytest -v
+      - name: Run Pytest verification suite with coverage
+        run: pytest -v --cov=invaria --cov-report=xml:coverage.xml
+
+      - name: Upload coverage report to Codecov
+        if: ${{ matrix.python-version == '3.12' }}
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          files: coverage.xml
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
 
       - name: Run all standalone Python examples
         run: |

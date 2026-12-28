@@ -6,6 +6,8 @@
   <a href="https://huggingface.co/datasets/ZuhalSicim/blackwell-sciml-precision-bench"><img src="https://img.shields.io/badge/HF_Dataset-9_Blackwell_Waves-f59e0b" alt="Hugging Face Dataset"></a>
   <a href="https://zuhalsicimkaradavut.com/invaria/"><img src="https://img.shields.io/badge/Live%20Demo-invaria-1d4ed8" alt="Live Demo"></a>
   <a href="https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml"><img src="https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://codecov.io/gh/zuhalsicim/invaria"><img src="https://codecov.io/gh/zuhalsicim/invaria/graph/badge.svg" alt="Codecov"></a>
+  <a href="https://www.bestpractices.dev/projects/18920"><img src="https://www.bestpractices.dev/projects/18920/badge" alt="OpenSSF Best Practices"></a>
   <a href="https://doi.org/10.5281/zenodo.24952062"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24952062.svg" alt="DOI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-1B6B73.svg" alt="License: Apache-2.0"></a>
 </p>
