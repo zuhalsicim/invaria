@@ -2,7 +2,12 @@
 
 All notable changes to Invaria are documented in this file.
 
-## [unreleased]
+## [1.3.0] - 2026-12-28
+
+### Added
+- Add content-addressed `SimulationDAG` (`invaria.core.dag`) with Kahn parallel wave scheduling, canonical `-0.0` digesting, `NaN`/`Inf` rejection, and per-node invariant blocking (`examples/06_simulation_dag_provenance_and_tf32_gate.py`).
+- Add exact IEEE-754 `TF32` precision cliff audits (`invaria.packs.precision.tf32`) and differentiable adjoint gradient sign-flip / horizon audits (`invaria.packs.precision.adjoint`: `audit_adjoint_gradient`, `audit_adjoint_horizon_curve`).
+- Publish live `NVIDIA RTX PRO 6000 Blackwell` (`sm_120`) Waves 3 through 9 in `benchmarks/BLACKWELL_GPU_VERIFICATION_STUDY.md`, interactive explorer at `https://zuhalsicimkaradavut.com/blackwell-atlas/`, and raw JSON dataset at `https://huggingface.co/datasets/ZuhalSicim/blackwell-sciml-precision-bench`.
 
 ### Fixed
 - Name the missing packages (`fastapi`, `uvicorn`, `psycopg`) in the two install hints. The old hints named `invaria[...]`, and `invaria` on PyPI is a different project.

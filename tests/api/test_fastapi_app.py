@@ -40,7 +40,7 @@ def test_local_web_ui_health_traceparent_and_gates(tmp_path: Path) -> None:
     assert health.status_code == 200
     assert health.json() == {
         "status": "ok",
-        "version": "1.2.0",
+        "version": "1.3.0",
         "registered_gates": 22,
     }
     assert _TRACEPARENT_PATTERN.fullmatch(health.headers["X-Traceparent"]) is not None

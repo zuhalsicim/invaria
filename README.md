@@ -2,26 +2,28 @@
 
 <p>
   <a href="https://github.com/zuhalsicim/invaria/releases/latest"><img src="https://img.shields.io/github/v/release/zuhalsicim/invaria" alt="Latest Release"></a>
+  <a href="https://zuhalsicimkaradavut.com/blackwell-atlas/"><img src="https://img.shields.io/badge/Interactive_Atlas-Blackwell_sm__120-0f766e" alt="Blackwell sm_120 Interactive Atlas"></a>
+  <a href="https://huggingface.co/datasets/ZuhalSicim/blackwell-sciml-precision-bench"><img src="https://img.shields.io/badge/HF_Dataset-9_Blackwell_Waves-f59e0b" alt="Hugging Face Dataset"></a>
   <a href="https://zuhalsicimkaradavut.com/invaria/"><img src="https://img.shields.io/badge/Live%20Demo-invaria-1d4ed8" alt="Live Demo"></a>
-  <a href="https://huggingface.co/spaces/ZuhalSicim/invaria"><img src="https://img.shields.io/badge/Hugging_Face-Space-yellow" alt="Hugging Face Space"></a>
   <a href="https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml"><img src="https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://doi.org/10.5281/zenodo.24952062"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24952062.svg" alt="DOI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-1B6B73.svg" alt="License: Apache-2.0"></a>
 </p>
 
 <p align="center">
-  <a href="https://zuhalsicimkaradavut.com/invaria/"><img src="docs/invaria-hero.png" alt="Invaria v1.2.0: 22 domain invariants catching silent precision, conservation, and evaluation failures" width="100%"></a>
+  <a href="https://zuhalsicimkaradavut.com/blackwell-atlas/"><img src="docs/invaria-hero.png" alt="Invaria v1.3.0: domain invariants, SimulationDAG, TF32/bf16 adjoint audits, and live Blackwell sm_120 Atlas" width="100%"></a>
 </p>
 
-Invaria is a lightweight Python and NumPy verification library (`numpy`, `pydantic`, and `PyYAML` only) that catches silent numerical, physical, geometric, optical, quantum, stereochemical, statistical, and SQL or sandbox failures that stay hidden when aggregate metrics pass. A solver, surrogate, or evaluation run can post low root-mean-square error while losing sub-ULP float32 state increments, violating heat or Hamiltonian conservation, dropping CAD sub-meshes, flipping L-amino acid chirality, or marking a small benchmark green without statistical power.
+Invaria is a lightweight Python and NumPy verification library (`numpy`, `pydantic`, and `PyYAML` only) that catches silent numerical, physical, geometric, optical, quantum, stereochemical, statistical, and SQL or sandbox failures that stay hidden when aggregate metrics pass. A solver, surrogate, or evaluation run can post low root-mean-square error while flipping `50.8%` of reverse-mode `bf16` PDE gradients, losing sub-ULP float32 state increments, violating heat or Hamiltonian conservation, breaking Lindblad density positivity, or marking a small benchmark green without statistical power.
 
+- Interactive **Blackwell `sm_120` Precision Atlas** (7 live domains, zero install): https://zuhalsicimkaradavut.com/blackwell-atlas/
+- Public raw GPU benchmark dataset (all 9 Blackwell waves): https://huggingface.co/datasets/ZuhalSicim/blackwell-sciml-precision-bench
 - Interactive browser studio (runs CPython 3.12 and NumPy in WebAssembly): https://zuhalsicimkaradavut.com/invaria/
-- Hugging Face Space mirror: https://huggingface.co/spaces/ZuhalSicim/invaria
-- Pure-Python wheel (`v1.2.0` on GitHub Releases): https://github.com/zuhalsicim/invaria/releases/tag/v1.2.0
+- Pure-Python wheel (`v1.3.0` on GitHub Releases): https://github.com/zuhalsicim/invaria/releases/tag/v1.3.0
 - Companion Zenodo note: https://doi.org/10.5281/zenodo.24952062
 
 ```bash
-pip install https://github.com/zuhalsicim/invaria/releases/download/v1.2.0/invaria-1.2.0-py3-none-any.whl
+pip install https://github.com/zuhalsicim/invaria/releases/download/v1.3.0/invaria-1.3.0-py3-none-any.whl
 invaria demo --mode coupled
 ```
 
@@ -34,7 +36,7 @@ invaria demo --mode coupled
 
 ## How Invaria compares to existing tools
 
-| Capability | `pytest.approx` and scalar RMSE thresholds | Tabular schema validators (`Pandera`, `Great Expectations`) | Framework-locked ML evaluation harnesses | Binary pass/fail test runners | Invaria (`v1.2.0`) |
+| Capability | `pytest.approx` and scalar RMSE thresholds | Tabular schema validators (`Pandera`, `Great Expectations`) | Framework-locked ML evaluation harnesses | Binary pass/fail test runners | Invaria (`v1.3.0`) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | Catches sub-ULP float32 stagnation, conservation breaches, and rank collapse when RMSE passes | No | No | No | No | Yes (22 domain invariants) |
 | Zero-dependency duck-typed ingestion for PyTorch, JAX, Warp DLPack, Array API, `xarray`, and Arrow PyCapsule | Manual NumPy conversion | DataFrame-centric | Locks heavy runtime stack | N/A | Yes (`numpy`, `pydantic`, `PyYAML` only) |
@@ -71,7 +73,7 @@ lyap_cert = certify_polynomial_lyapunov([[2, 1], [1, 3]], [[4, 1], [1, 2]])
 
 ```yaml
 - name: Run Invaria checks
-  uses: zuhalsicim/invaria@v1.2.0
+  uses: zuhalsicim/invaria@v1.3.0
   with:
     manifest: examples/invaria.toml
     format: sarif
@@ -209,6 +211,18 @@ mypy --strict src tests examples benchmarks scripts
 python scripts/build_web.py
 pytest -v
 ```
+
+## Companion Blackwell `sm_120` Audit Repositories
+
+Every finding in [benchmarks/BLACKWELL_GPU_VERIFICATION_STUDY.md](benchmarks/BLACKWELL_GPU_VERIFICATION_STUDY.md) and the interactive [Blackwell sm_120 Atlas](https://zuhalsicimkaradavut.com/blackwell-atlas/) is backed by standalone reproducible repositories:
+
+- [volumetric-dose-audit](https://github.com/zuhalsicim/volumetric-dose-audit): 2D CPU & 3D `128^3` NVIDIA Warp / Blackwell light-sheet inverse optics (`bf16` silent micro-channel overcure despite `99.0%` IoU).
+- [qec-lindblad-audit](https://github.com/zuhalsicim/qec-lindblad-audit): 6-qubit Rydberg Lindblad positivity collapse (`Tr(rho)=1` while `lambda_min=-2,620.6`) and `200,000`-shot neutral-atom erasure QEC.
+- [causal-tipping-audit](https://github.com/zuhalsicim/causal-tipping-audit): `10,100`-trajectory Blackwell R-tipping ensemble, Kelvin CSD AUROC collapse, and `bf16` ULP-asymmetry causal reversal (`F=353.30`).
+- [federated-clinical-audit](https://github.com/zuhalsicim/federated-clinical-audit): 5-hospital non-IID minority-site collapse and `16,384`-gradient DP-SGD `bf16` clipping violations (`30.04%`).
+- [sql-rewrite-scorecard](https://github.com/zuhalsicim/sql-rewrite-scorecard): Lean 4 three-valued SQL `NULL` rewrite proofs, pre-commit hook, and GitHub Action.
+
+If Invaria caught a silent numerical or conservation bug in your workflow, starring the repository helps other engineers find it.
 
 ## License
 

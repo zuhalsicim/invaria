@@ -146,7 +146,7 @@ def test_cli_zero_arguments_prints_friendly_quickstart(
     rc = main([])
     assert rc == 0
     out = capsys.readouterr().out
-    assert "Invaria v1.2.0" in out
+    assert "Invaria v1.3.0" in out
     for expected_cmd in (
         "invaria demo",
         "invaria init",
@@ -183,7 +183,7 @@ def test_python_m_invaria_module_entrypoint() -> None:
         env={"PYTHONPATH": env_pythonpath, "PATH": ""},
     )
     assert proc_ver.returncode == 0
-    assert "invaria 1.2.0" in proc_ver.stdout
+    assert "invaria 1.3.0" in proc_ver.stdout
 
 
 def test_cli_init_minimal_full_and_overwrite_protection(
