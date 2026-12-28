@@ -67,7 +67,7 @@ jobs:
       - name: Build static Pyodide WASM web bundle
         run: |
           python scripts/build_web.py
-          ls web/dist/wheels/invaria-1.2.0-py3-none-any.whl >/dev/null
+          ls web/dist/wheels/invaria-1.3.0-py3-none-any.whl >/dev/null
           test -f web/dist/catalog.json
           test -f web/dist/index.html
 
