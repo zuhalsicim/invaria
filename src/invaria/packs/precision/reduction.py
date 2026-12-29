@@ -32,7 +32,7 @@ def _cast_scalar_prec(val: float | np.float32, use_bf16: bool) -> np.float32:
     if not use_bf16:
         return f32
     arr = np.array([f32], dtype=np.float32)
-    return np.float32(_round_to_bf16_f32(arr)[0])
+    return np.float32(float(_round_to_bf16_f32(arr).item()))
 
 
 def _add_prec(a: np.float32, b: np.float32, use_bf16: bool) -> np.float32:
