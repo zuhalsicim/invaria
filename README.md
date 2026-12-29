@@ -201,7 +201,15 @@ For live datacenter GPU verification benchmarks on `NVIDIA RTX PRO 6000 Blackwel
 
 For the companion cross-vendor **AMD Instinct MI300X (`gfx942`, CDNA3, ROCm 7.14)** baseline covering MFMA `fp32`/`fp16`/`bf16`/`fp8_e4m3fnuz` GEMM error, ROCm `cumsum` narrow-precision drop (`4080` vs. `4096`), `300 K` shifted-origin stencil absorption, `8.6x` Burgers adjoint error amplification, and D2Q9 LBM `bf16` static mass bias, see [benchmarks/MI300X_CDNA3_PRECISION_STUDY.md](benchmarks/MI300X_CDNA3_PRECISION_STUDY.md) and [benchmarks/artifacts/mi300x_cdna3_rocm714_2026_12_29.json](benchmarks/artifacts/mi300x_cdna3_rocm714_2026_12_29.json).
 
-For the third-vendor **Tenstorrent Blackhole P150B (`Arch.BLACKHOLE`) & Wormhole N150** block-float (`BFP8_B`/`BFP4_B`) Tensix baseline — measuring the `10.4x`–`13.4x` `fp32_dest_acc_en` accuracy jump on `BFP8_B` matmul, the `1x16` shared-exponent outlier zero-flush cliff, unexpected `FP32` shifted-mean loss in `ttnn.softmax`/`ttnn.layer_norm`, Lindblad density positivity violations in `BFP8_B`/`BFP4_B`, and live silicon verification of `tt-metal#67315` and `#70817` — see [benchmarks/BLACKHOLE_P150B_PRECISION_STUDY.md](benchmarks/BLACKHOLE_P150B_PRECISION_STUDY.md) and [benchmarks/artifacts/tenstorrent_blackhole_p150b_2026_12_29.json](benchmarks/artifacts/tenstorrent_blackhole_p150b_2026_12_29.json).
+For the third-vendor **Tenstorrent Blackhole P150B (`Arch.BLACKHOLE`) & Wormhole N150** block-float (`BFP8_B`/`BFP4_B`) Tensix baseline, measuring the `10.4x`-`13.4x` `fp32_dest_acc_en` accuracy jump on `BFP8_B` matmul, the `1x16` shared-exponent outlier zero-flush cliff, unexpected `FP32` shifted-mean loss in `ttnn.softmax`/`ttnn.layer_norm`, Lindblad density positivity violations in `BFP8_B`/`BFP4_B`, and live silicon verification of `tt-metal#67315` and `#70817`, see [benchmarks/BLACKHOLE_P150B_PRECISION_STUDY.md](benchmarks/BLACKHOLE_P150B_PRECISION_STUDY.md) and [benchmarks/artifacts/tenstorrent_blackhole_p150b_2026_12_29.json](benchmarks/artifacts/tenstorrent_blackhole_p150b_2026_12_29.json).
+
+For the offline/hardware **Tenstorrent Tensix (`BFP8_b` / `BFP4_b` / `BF16`)** precision audit (`benchmarks/tenstorrent_bfp_precision_audit.py`), **Harbor-format containerized benchmarks** ([benchmarks/harbor/README.md](benchmarks/harbor/README.md)) verified locally or in isolated **Daytona** sandboxes (`scripts/run_harbor_verify.py`), and zero-dependency **multi-provider API evaluation** (`scripts/eval_multi_provider.py` supporting Google AI Studio, Vertex AI, NVIDIA NIM, AMD Token Lab, Groq, Cerebras, SambaNova, and OpenRouter gated by `stats.paired_release_gate`):
+
+```bash
+python scripts/run_harbor_verify.py --backend local --mode both
+python benchmarks/tenstorrent_bfp_precision_audit.py --backend simulate --compare-artifacts
+python scripts/eval_multi_provider.py --baseline-provider mock-baseline --provider mock-candidate
+```
 
 ## Scope and limits
 

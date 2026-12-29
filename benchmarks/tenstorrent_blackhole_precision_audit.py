@@ -308,10 +308,10 @@ def _run_audit(skip_bfp_gather: bool = False) -> dict[str, Any]:
             ones64 = torch.ones((1, 1, 32, 4096), dtype=torch.float64)
             for dname, dt in dtypes:
                 try:
-                    ot = to_tt(ones64, device, dt)
-                    st = ttnn.sum(ot, dim=-1)
+                    ones_tt = to_tt(ones64, device, dt)
+                    st = ttnn.sum(ones_tt, dim=-1)
                     sh = from_tt(st).double()
-                    ttnn.deallocate(ot)
+                    ttnn.deallocate(ones_tt)
                     ttnn.deallocate(st)
                     mean_val = float(sh.mean().item())
                     res["sum_4096_ones"][dname] = {
