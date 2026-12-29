@@ -21,11 +21,11 @@ python scripts/run_harbor_verify.py --backend local --mode both
 
 ## Run in Isolated Daytona Sandboxes
 
-Execute the exact same Harbor task suite inside remote [Daytona](https://www.daytona.io/) sandboxes:
+Execute the exact same Harbor task suite inside remote [Daytona](https://www.daytona.io/) sandboxes (see live 4/4 verified run in [benchmarks/results/harbor_daytona_live_2026_12_29.json](../results/harbor_daytona_live_2026_12_29.json)):
 
 ```bash
 export DAYTONA_API_KEY="dtn_..."
-pip install daytona
+pip install "daytona[v0-sdk]"
 python scripts/run_harbor_verify.py --backend daytona --mode both --output harbor_daytona_report.json
 ```
 

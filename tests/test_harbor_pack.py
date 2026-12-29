@@ -98,7 +98,7 @@ def test_daytona_v2_sdk_protocol(monkeypatch: pytest.MonkeyPatch) -> None:
             if "verify_" in command:
                 reward = "1.0\n" if self.solved else "0.0\n"
                 verdict = "PASS" if self.solved else "FAIL"
-                self.fs.files["/logs/verifier/reward.txt"] = reward.encode("utf-8")
+                self.fs.files["/tmp/invaria-harbor/logs/reward.txt"] = reward.encode("utf-8")
                 return _FakeProcResult(f'{{"verdict": "{verdict}"}}')
             return _FakeProcResult("")
 

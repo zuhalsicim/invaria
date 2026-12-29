@@ -1,0 +1,47 @@
+{
+  "suite": "invaria-harbor-v1",
+  "backend": "daytona",
+  "all_passed": true,
+  "tasks": [
+    {
+      "task_id": "01-shifted-origin-stencil-fp32",
+      "invaria_gate": "precision.float32_stagnation",
+      "backend": "daytona",
+      "nop_reward": 0.0,
+      "oracle_reward": 1.0,
+      "passed_contract": true,
+      "nop_verdict": "FAIL",
+      "oracle_verdict": "PASS"
+    },
+    {
+      "task_id": "02-bf16-burgers-adjoint-collapse",
+      "invaria_gate": "precision.adjoint_gradient",
+      "backend": "daytona",
+      "nop_reward": 0.0,
+      "oracle_reward": 1.0,
+      "passed_contract": true,
+      "nop_verdict": "FAIL",
+      "oracle_verdict": "PASS"
+    },
+    {
+      "task_id": "03-sql-3vl-not-in-null-rewrite",
+      "invaria_gate": "safety.rag_sql_integrity",
+      "backend": "daytona",
+      "nop_reward": 0.0,
+      "oracle_reward": 1.0,
+      "passed_contract": true,
+      "nop_verdict": "FAIL",
+      "oracle_verdict": "PASS"
+    },
+    {
+      "task_id": "04-lindblad-density-positivity",
+      "invaria_gate": "quantum.cptp_trace_positivity",
+      "backend": "daytona",
+      "nop_reward": 0.0,
+      "oracle_reward": 1.0,
+      "passed_contract": true,
+      "nop_verdict": "FAIL",
+      "oracle_verdict": "PASS"
+    }
+  ]
+}

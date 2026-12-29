@@ -156,8 +156,27 @@ def verify_task_local(
     )
 
 
+def _open_daytona_sandbox(client: Any) -> tuple[Any, Any]:
+    """Open a Daytona sandbox supporting SDK 2.x (`v0` / `v2`) and legacy 0.x clients."""
+    preferred = os.environ.get("DAYTONA_PLATFORM", "auto").strip().lower()
+    if preferred == "v2" and hasattr(client, "v2"):
+        return client.v2, client.v2.create()
+    if preferred == "v0" and hasattr(client, "v0"):
+        return client.v0, client.v0.create()
+
+    if hasattr(client, "v0"):
+        try:
+            api = client.v0
+            return api, api.create()
+        except ImportError:
+            pass
+    if hasattr(client, "v2"):
+        return client.v2, client.v2.create()
+    return client, client.create()
+
+
 def _daytona_exec(sandbox: Any, command: str) -> str:
-    """Execute a shell command on either Daytona SDK 2.x (`sandbox.exec`) or 0.x."""
+    """Execute a shell command on either Daytona SDK 2.x (`sandbox.exec`) or `v0`/`0.x`."""
     if hasattr(sandbox, "exec"):
         res = sandbox.exec(command)
         return str(getattr(res, "stdout", getattr(res, "output", "")))
@@ -166,7 +185,7 @@ def _daytona_exec(sandbox: Any, command: str) -> str:
 
 
 def _daytona_write_bytes(sandbox: Any, remote_path: str, payload: bytes) -> None:
-    """Upload raw bytes to either Daytona SDK 2.x (`fs.write_bytes`) or 0.x (`fs.upload_file`)."""
+    """Upload raw bytes to either Daytona SDK 2.x (`fs.write_bytes`) or `v0` (`fs.upload_file`)."""
     if hasattr(sandbox.fs, "write_bytes"):
         sandbox.fs.write_bytes(remote_path, payload)
         return
@@ -174,7 +193,7 @@ def _daytona_write_bytes(sandbox: Any, remote_path: str, payload: bytes) -> None
 
 
 def _daytona_read_text(sandbox: Any, remote_path: str) -> str:
-    """Read UTF-8 text from either Daytona SDK 2.x (`fs.read_text`) or 0.x."""
+    """Read UTF-8 text from either Daytona SDK 2.x (`fs.read_text`) or `v0`/`0.x`."""
     if hasattr(sandbox.fs, "read_text"):
         return str(sandbox.fs.read_text(remote_path))
     return _daytona_exec(sandbox, f"cat {remote_path}")
@@ -197,7 +216,8 @@ def verify_task_daytona(
         daytona_mod: Any = importlib.import_module("daytona")
     except ImportError as exc:
         raise RuntimeError(
-            "Daytona SDK is not installed. Run `pip install daytona` to use --backend daytona."
+            'Daytona SDK is not installed. Run `pip install "daytona[v0-sdk]"` '
+            "to use --backend daytona."
         ) from exc
 
     meta = tomllib.loads((task_dir / "task.toml").read_text(encoding="utf-8"))
@@ -208,44 +228,51 @@ def verify_task_daytona(
 
     config = daytona_mod.DaytonaConfig(api_key=api_key)
     client = daytona_mod.Daytona(config)
-    api = client.v2 if hasattr(client, "v2") else client
-    sandbox = api.create()
+    api, sandbox = _open_daytona_sandbox(client)
+    root = "/tmp/invaria-harbor"
+    workspace = f"{root}/workspace"
+    reward_path = f"{root}/logs/reward.txt"
     try:
-        _daytona_exec(sandbox, "mkdir -p /workspace /tests /solution /logs/verifier")
+        _daytona_exec(sandbox, f"mkdir -p {workspace} {root}/tests {root}/solution {root}/logs")
         _daytona_exec(
             sandbox,
-            "pip install --quiet --no-cache-dir numpy pydantic PyYAML "
+            "python3 -m pip install --quiet --no-cache-dir numpy pydantic PyYAML "
             "https://github.com/zuhalsicim/invaria/releases/download/v1.3.0/"
             "invaria-1.3.0-py3-none-any.whl",
         )
         for src_file in sorted(starter_dir.rglob("*")):
             if src_file.is_file():
                 rel = src_file.relative_to(starter_dir).as_posix()
-                _daytona_write_bytes(sandbox, f"/workspace/{rel}", src_file.read_bytes())
+                _daytona_write_bytes(sandbox, f"{workspace}/{rel}", src_file.read_bytes())
         _daytona_write_bytes(
             sandbox,
-            f"/tests/{verifier_script.name}",
+            f"{root}/tests/{verifier_script.name}",
             verifier_script.read_bytes(),
         )
-        _daytona_write_bytes(sandbox, "/solution/solve.sh", solve_script.read_bytes())
+        _daytona_write_bytes(sandbox, f"{root}/solution/solve.sh", solve_script.read_bytes())
 
         nop_reward: float | None = None
         oracle_reward: float | None = None
         nop_verdict = ""
         oracle_verdict = ""
+        env_prefix = f"WORKSPACE_DIR={workspace} HARBOR_REWARD_PATH={reward_path}"
 
         if run_nop:
-            stdout_nop = _daytona_exec(sandbox, f"python3 /tests/{verifier_script.name}")
-            nop_reward = float(_daytona_read_text(sandbox, "/logs/verifier/reward.txt").strip())
+            stdout_nop = _daytona_exec(
+                sandbox, f"{env_prefix} python3 {root}/tests/{verifier_script.name}"
+            )
+            nop_reward = float(_daytona_read_text(sandbox, reward_path).strip())
             try:
                 nop_verdict = str(json.loads(stdout_nop).get("verdict", ""))
             except json.JSONDecodeError:
                 nop_verdict = ""
 
         if run_oracle:
-            _daytona_exec(sandbox, "bash /solution/solve.sh")
-            stdout_ora = _daytona_exec(sandbox, f"python3 /tests/{verifier_script.name}")
-            oracle_reward = float(_daytona_read_text(sandbox, "/logs/verifier/reward.txt").strip())
+            _daytona_exec(sandbox, f"WORKSPACE_DIR={workspace} bash {root}/solution/solve.sh")
+            stdout_ora = _daytona_exec(
+                sandbox, f"{env_prefix} python3 {root}/tests/{verifier_script.name}"
+            )
+            oracle_reward = float(_daytona_read_text(sandbox, reward_path).strip())
             try:
                 oracle_verdict = str(json.loads(stdout_ora).get("verdict", ""))
             except json.JSONDecodeError:
