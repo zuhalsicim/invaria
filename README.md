@@ -12,6 +12,7 @@
   <a href="https://www.bestpractices.dev/projects/18920"><img src="https://www.bestpractices.dev/projects/18920/badge" alt="OpenSSF Best Practices"></a>
   <a href="https://doi.org/10.5281/zenodo.24952062"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24952062.svg" alt="DOI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-1B6B73.svg" alt="License: Apache-2.0"></a>
+  <a href="https://codespaces.new/zuhalsicim/invaria"><img src="https://img.shields.io/badge/Open_in-GitHub_Codespaces-black?logo=github" alt="Open in GitHub Codespaces"></a>
 </p>
 
 <p align="center">
