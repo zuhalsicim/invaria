@@ -156,6 +156,30 @@ def verify_task_local(
     )
 
 
+def _daytona_exec(sandbox: Any, command: str) -> str:
+    """Execute a shell command on either Daytona SDK 2.x (`sandbox.exec`) or 0.x."""
+    if hasattr(sandbox, "exec"):
+        res = sandbox.exec(command)
+        return str(getattr(res, "stdout", getattr(res, "output", "")))
+    res = sandbox.process.exec(command)
+    return str(getattr(res, "result", getattr(res, "stdout", "")))
+
+
+def _daytona_write_bytes(sandbox: Any, remote_path: str, payload: bytes) -> None:
+    """Upload raw bytes to either Daytona SDK 2.x (`fs.write_bytes`) or 0.x (`fs.upload_file`)."""
+    if hasattr(sandbox.fs, "write_bytes"):
+        sandbox.fs.write_bytes(remote_path, payload)
+        return
+    sandbox.fs.upload_file(payload, remote_path)
+
+
+def _daytona_read_text(sandbox: Any, remote_path: str) -> str:
+    """Read UTF-8 text from either Daytona SDK 2.x (`fs.read_text`) or 0.x."""
+    if hasattr(sandbox.fs, "read_text"):
+        return str(sandbox.fs.read_text(remote_path))
+    return _daytona_exec(sandbox, f"cat {remote_path}")
+
+
 def verify_task_daytona(
     task_dir: Path,
     *,
@@ -164,9 +188,10 @@ def verify_task_daytona(
 ) -> HarborTaskResult:
     """Verify a Harbor task inside a fresh remote Daytona sandbox (`DAYTONA_API_KEY`)."""
     api_key = os.environ.get("DAYTONA_API_KEY", "").strip()
-    if not api_key:
+    if not api_key or api_key in {"PASTE_REAL_KEY_HERE", "YOUR_DAYTONA_KEY", "dtn_..."}:
         raise RuntimeError(
-            "DAYTONA_API_KEY environment variable is required for --backend daytona."
+            "Set DAYTONA_API_KEY to a real API key from https://app.daytona.io/dashboard/keys "
+            "before using --backend daytona."
         )
     try:
         daytona_mod: Any = importlib.import_module("daytona")
@@ -183,23 +208,26 @@ def verify_task_daytona(
 
     config = daytona_mod.DaytonaConfig(api_key=api_key)
     client = daytona_mod.Daytona(config)
-    sandbox = client.create()
+    api = client.v2 if hasattr(client, "v2") else client
+    sandbox = api.create()
     try:
-        sandbox.process.exec("mkdir -p /workspace /tests /solution /logs/verifier")
-        sandbox.process.exec(
+        _daytona_exec(sandbox, "mkdir -p /workspace /tests /solution /logs/verifier")
+        _daytona_exec(
+            sandbox,
             "pip install --quiet --no-cache-dir numpy pydantic PyYAML "
             "https://github.com/zuhalsicim/invaria/releases/download/v1.3.0/"
-            "invaria-1.3.0-py3-none-any.whl"
+            "invaria-1.3.0-py3-none-any.whl",
         )
         for src_file in sorted(starter_dir.rglob("*")):
             if src_file.is_file():
                 rel = src_file.relative_to(starter_dir).as_posix()
-                sandbox.fs.upload_file(src_file.read_bytes(), f"/workspace/{rel}")
-        sandbox.fs.upload_file(
-            verifier_script.read_bytes(),
+                _daytona_write_bytes(sandbox, f"/workspace/{rel}", src_file.read_bytes())
+        _daytona_write_bytes(
+            sandbox,
             f"/tests/{verifier_script.name}",
+            verifier_script.read_bytes(),
         )
-        sandbox.fs.upload_file(solve_script.read_bytes(), "/solution/solve.sh")
+        _daytona_write_bytes(sandbox, "/solution/solve.sh", solve_script.read_bytes())
 
         nop_reward: float | None = None
         oracle_reward: float | None = None
@@ -207,25 +235,26 @@ def verify_task_daytona(
         oracle_verdict = ""
 
         if run_nop:
-            res = sandbox.process.exec(f"python3 /tests/{verifier_script.name}")
-            raw_reward = sandbox.process.exec("cat /logs/verifier/reward.txt").result
-            nop_reward = float(str(raw_reward).strip())
+            stdout_nop = _daytona_exec(sandbox, f"python3 /tests/{verifier_script.name}")
+            nop_reward = float(_daytona_read_text(sandbox, "/logs/verifier/reward.txt").strip())
             try:
-                nop_verdict = str(json.loads(str(res.result)).get("verdict", ""))
-            except (json.JSONDecodeError, AttributeError):
+                nop_verdict = str(json.loads(stdout_nop).get("verdict", ""))
+            except json.JSONDecodeError:
                 nop_verdict = ""
 
         if run_oracle:
-            sandbox.process.exec("bash /solution/solve.sh")
-            res = sandbox.process.exec(f"python3 /tests/{verifier_script.name}")
-            raw_reward = sandbox.process.exec("cat /logs/verifier/reward.txt").result
-            oracle_reward = float(str(raw_reward).strip())
+            _daytona_exec(sandbox, "bash /solution/solve.sh")
+            stdout_ora = _daytona_exec(sandbox, f"python3 /tests/{verifier_script.name}")
+            oracle_reward = float(_daytona_read_text(sandbox, "/logs/verifier/reward.txt").strip())
             try:
-                oracle_verdict = str(json.loads(str(res.result)).get("verdict", ""))
-            except (json.JSONDecodeError, AttributeError):
+                oracle_verdict = str(json.loads(stdout_ora).get("verdict", ""))
+            except json.JSONDecodeError:
                 oracle_verdict = ""
     finally:
-        client.delete(sandbox)
+        if hasattr(sandbox, "delete"):
+            sandbox.delete()
+        else:
+            api.delete(sandbox)
 
     nop_ok = (nop_reward == 0.0) if run_nop else True
     oracle_ok = (oracle_reward == 1.0) if run_oracle else True

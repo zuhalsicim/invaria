@@ -61,3 +61,72 @@ def test_daytona_backend_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> No
     tasks = runner.discover_harbor_tasks(HARBOR_TASKS_DIR)
     with pytest.raises(RuntimeError, match="DAYTONA_API_KEY"):
         runner.verify_task_daytona(tasks[0])
+
+    monkeypatch.setenv("DAYTONA_API_KEY", "PASTE_REAL_KEY_HERE")
+    with pytest.raises(RuntimeError, match="DAYTONA_API_KEY"):
+        runner.verify_task_daytona(tasks[0])
+
+
+def test_daytona_v2_sdk_protocol(monkeypatch: pytest.MonkeyPatch) -> None:
+    runner = _load_runner_module()
+    tasks = runner.discover_harbor_tasks(HARBOR_TASKS_DIR)
+
+    class _FakeProcResult:
+        def __init__(self, stdout: str) -> None:
+            self.stdout = stdout
+
+    class _FakeFS:
+        def __init__(self) -> None:
+            self.files: dict[str, bytes] = {}
+
+        def write_bytes(self, path: str, content: bytes) -> None:
+            self.files[path] = content
+
+        def read_text(self, path: str) -> str:
+            return self.files[path].decode("utf-8")
+
+    class _FakeSandbox:
+        def __init__(self) -> None:
+            self.fs = _FakeFS()
+            self.solved = False
+            self.deleted = False
+
+        def exec(self, command: str) -> _FakeProcResult:
+            if "solve.sh" in command:
+                self.solved = True
+                return _FakeProcResult("")
+            if "verify_" in command:
+                reward = "1.0\n" if self.solved else "0.0\n"
+                verdict = "PASS" if self.solved else "FAIL"
+                self.fs.files["/logs/verifier/reward.txt"] = reward.encode("utf-8")
+                return _FakeProcResult(f'{{"verdict": "{verdict}"}}')
+            return _FakeProcResult("")
+
+        def delete(self) -> None:
+            self.deleted = True
+
+    sandbox = _FakeSandbox()
+
+    class _FakeV2:
+        def create(self) -> _FakeSandbox:
+            return sandbox
+
+    class _FakeDaytona:
+        def __init__(self, _config: Any) -> None:
+            self.v2 = _FakeV2()
+
+    class _FakeModule:
+        Daytona = _FakeDaytona
+
+        @staticmethod
+        def DaytonaConfig(api_key: str) -> dict[str, str]:
+            return {"api_key": api_key}
+
+    monkeypatch.setenv("DAYTONA_API_KEY", "dtn_test_real_shape")
+    monkeypatch.setattr(runner.importlib, "import_module", lambda _name: _FakeModule)
+    res = runner.verify_task_daytona(tasks[0])
+    assert res.backend == "daytona"
+    assert res.nop_reward == 0.0
+    assert res.oracle_reward == 1.0
+    assert res.passed_contract is True
+    assert sandbox.deleted is True
