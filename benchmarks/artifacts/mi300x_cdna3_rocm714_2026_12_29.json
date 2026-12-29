@@ -1,0 +1,141 @@
+{
+  "timestamp_utc": "2026-12-29T14:33:47Z",
+  "host": "0",
+  "torch_version": "2.14.0+rocm7.14",
+  "hip_version": "7.14.60850",
+  "device_name": "AMD Instinct MI300X VF",
+  "gcn_arch_name": "gfx942:sramecc+:xnack-",
+  "multi_processor_count": 304,
+  "total_vram_gb": 205.82,
+  "free_vram_gb_before": 129.38,
+  "studies": {
+    "narrow_precision_reduction": {
+      "fp64": {
+        "exact": 4096,
+        "gpu_torch_sum": 4096.0,
+        "gpu_torch_cumsum_last": 4096.0,
+        "sum_rel_err": 0.0,
+        "cumsum_rel_err": 0.0
+      },
+      "fp32": {
+        "exact": 4096,
+        "gpu_torch_sum": 4096.0,
+        "gpu_torch_cumsum_last": 4096.0,
+        "sum_rel_err": 0.0,
+        "cumsum_rel_err": 0.0
+      },
+      "fp16": {
+        "exact": 4096,
+        "gpu_torch_sum": 4096.0,
+        "gpu_torch_cumsum_last": 4080.0,
+        "sum_rel_err": 0.0,
+        "cumsum_rel_err": 0.00390625
+      },
+      "bf16": {
+        "exact": 4096,
+        "gpu_torch_sum": 4096.0,
+        "gpu_torch_cumsum_last": 4080.0,
+        "sum_rel_err": 0.0,
+        "cumsum_rel_err": 0.00390625
+      },
+      "scalar_stall_probes": {
+        "bf16_256_plus_1": 256.0,
+        "bf16_stalled": true,
+        "fp16_2048_plus_1": 2048.0,
+        "fp16_stalled": true
+      }
+    },
+    "shifted_origin_stencil_300K": {
+      "fp64": {
+        "raw_300K_absorbed_fraction": 0.0,
+        "raw_300K_max_abs_err": 2.7372947116431623e-14,
+        "centered_0K_absorbed_fraction": 0.0
+      },
+      "fp32": {
+        "raw_300K_absorbed_fraction": 0.1523,
+        "raw_300K_max_abs_err": 1.5208650438580662e-05,
+        "centered_0K_absorbed_fraction": 0.0
+      },
+      "fp16": {
+        "raw_300K_absorbed_fraction": 1.0,
+        "raw_300K_max_abs_err": 0.00010001659393310547,
+        "centered_0K_absorbed_fraction": 0.0
+      },
+      "bf16": {
+        "raw_300K_absorbed_fraction": 1.0,
+        "raw_300K_max_abs_err": 0.00010013580322265625,
+        "centered_0K_absorbed_fraction": 0.0
+      }
+    },
+    "burgers_pde_adjoint": {
+      "fp64_loss": 0.5220854784847835,
+      "fp32": {
+        "loss": 0.522085428237915,
+        "loss_rel_err": 9.624260875751856e-08,
+        "all_finite": true,
+        "adjoint_sign_flip_pct": 0.0,
+        "grad_rel_l2_err": 0.0,
+        "grad_cosine_sim": 1.0
+      },
+      "fp16": {
+        "loss": 0.52001953125,
+        "loss_rel_err": 0.003957105339875291,
+        "all_finite": true,
+        "adjoint_sign_flip_pct": 0.0,
+        "grad_rel_l2_err": 0.005765,
+        "grad_cosine_sim": 0.999984
+      },
+      "bf16": {
+        "loss": 0.51953125,
+        "loss_rel_err": 0.004892356884157098,
+        "all_finite": true,
+        "adjoint_sign_flip_pct": 0.0,
+        "grad_rel_l2_err": 0.041914,
+        "grad_cosine_sim": 0.999122
+      }
+    },
+    "gemm_2048_mfma": {
+      "fp32": {
+        "ms": 0.181,
+        "tflops": 94.69,
+        "rel_fro_err_vs_fp64": 8.108521839552991e-07,
+        "max_abs_err_vs_fp64": 2.7772543215176526e-07
+      },
+      "fp16": {
+        "ms": 0.052,
+        "tflops": 332.66,
+        "rel_fro_err_vs_fp64": 0.00035865792042626983,
+        "max_abs_err_vs_fp64": 5.5642554529888866e-05
+      },
+      "bf16": {
+        "ms": 0.049,
+        "tflops": 347.45,
+        "rel_fro_err_vs_fp64": 0.0028664678518333445,
+        "max_abs_err_vs_fp64": 0.0004079494496220387
+      },
+      "fp8_e4m3fnuz_scaled_mm": {
+        "rel_fro_err_vs_fp64": 0.03844252011367446,
+        "max_abs_err_vs_fp64": 0.004394457480962779
+      }
+    },
+    "lbm_d2q9_conservation": {
+      "fp32": {
+        "grid": "512x512",
+        "steps": 50,
+        "mlups_eager_pytorch": 285.19,
+        "mass_initial": 262144.001953125,
+        "mass_final": 262143.943359375,
+        "mass_rel_drift": 2.235174162423803e-07
+      },
+      "bf16": {
+        "grid": "512x512",
+        "steps": 50,
+        "mlups_eager_pytorch": 289.46,
+        "mass_initial": 262656.0,
+        "mass_final": 262656.0,
+        "mass_rel_drift": 0.0
+      }
+    }
+  },
+  "free_vram_gb_after": 128.55
+}
