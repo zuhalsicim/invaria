@@ -66,50 +66,54 @@ def test_cps_lyapunov_certificate_lean4_emission_and_counterexample_physdeck(
 class _LinearConservativeStage:
     name = "conservative_diffusion"
 
-    def __init__(self, mat: np.ndarray) -> None:
+    def __init__(self, mat: np.ndarray[Any, Any]) -> None:
         self._a = np.asarray(mat, dtype=np.float64)
 
-    def apply(self, x: np.ndarray) -> np.ndarray:
-        return self._a @ np.asarray(x, dtype=np.float64)
+    def apply(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        return np.asarray(self._a @ np.asarray(x, dtype=np.float64), dtype=np.float64)
 
-    def jvp(self, _x: np.ndarray, v: np.ndarray) -> np.ndarray:
-        return self._a @ np.asarray(v, dtype=np.float64)
+    def jvp(self, _x: np.ndarray[Any, Any], v: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        return np.asarray(self._a @ np.asarray(v, dtype=np.float64), dtype=np.float64)
 
-    def vjp(self, _x: np.ndarray, u: np.ndarray) -> np.ndarray:
-        return self._a.T @ np.asarray(u, dtype=np.float64)
+    def vjp(self, _x: np.ndarray[Any, Any], u: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        return np.asarray(self._a.T @ np.asarray(u, dtype=np.float64), dtype=np.float64)
 
 
 class _BrokenCustomVjpStage:
     name = "broken_vjp_advection"
 
-    def __init__(self, mat: np.ndarray) -> None:
+    def __init__(self, mat: np.ndarray[Any, Any]) -> None:
         self._a = np.asarray(mat, dtype=np.float64)
 
-    def apply(self, x: np.ndarray) -> np.ndarray:
-        return self._a @ np.asarray(x, dtype=np.float64)
+    def apply(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        return np.asarray(self._a @ np.asarray(x, dtype=np.float64), dtype=np.float64)
 
-    def jacobian_vector_product(self, _x: np.ndarray, v: np.ndarray) -> np.ndarray:
-        return self._a @ np.asarray(v, dtype=np.float64)
+    def jacobian_vector_product(
+        self, _x: np.ndarray[Any, Any], v: np.ndarray[Any, Any]
+    ) -> np.ndarray[Any, Any]:
+        return np.asarray(self._a @ np.asarray(v, dtype=np.float64), dtype=np.float64)
 
-    def vector_jacobian_product(self, _x: np.ndarray, u: np.ndarray) -> np.ndarray:
+    def vector_jacobian_product(
+        self, _x: np.ndarray[Any, Any], u: np.ndarray[Any, Any]
+    ) -> np.ndarray[Any, Any]:
         # Bug: missing transpose (.T omitted on non-symmetric matrix)
-        return self._a @ np.asarray(u, dtype=np.float64)
+        return np.asarray(self._a @ np.asarray(u, dtype=np.float64), dtype=np.float64)
 
 
 class _C0KinkStage:
     name = "relu_flux_limiter"
 
-    def apply(self, x: np.ndarray) -> np.ndarray:
+    def apply(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         arr = np.asarray(x, dtype=np.float64)
         return np.where(arr >= 0.0, arr, 0.0)
 
-    def jvp(self, x: np.ndarray, v: np.ndarray) -> np.ndarray:
+    def jvp(self, x: np.ndarray[Any, Any], v: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         mask = (np.asarray(x, dtype=np.float64) >= 0.0).astype(np.float64)
-        return mask * np.asarray(v, dtype=np.float64)
+        return np.asarray(mask * np.asarray(v, dtype=np.float64), dtype=np.float64)
 
-    def vjp(self, x: np.ndarray, u: np.ndarray) -> np.ndarray:
+    def vjp(self, x: np.ndarray[Any, Any], u: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         mask = (np.asarray(x, dtype=np.float64) >= 0.0).astype(np.float64)
-        return mask * np.asarray(u, dtype=np.float64)
+        return np.asarray(mask * np.asarray(u, dtype=np.float64), dtype=np.float64)
 
 
 class _FourArgTesseractDictStage:

@@ -188,12 +188,12 @@ def check_reduction_determinism(params: dict[str, Any], _base_dir: Path) -> Gate
     rep_ref64 = 0.0
 
     for row_idx in range(int(rows.shape[0])):
-        row64 = rows[row_idx]
+        row64: NDArray[np.float64] = np.asarray(rows[row_idx], dtype=np.float64)
         ref64 = math.fsum(float(v) for v in row64)
         abs_sum64 = math.fsum(abs(float(v)) for v in row64)
         denom = max(abs(ref64), 1.0e-12 * abs_sum64, 1.0e-30)
 
-        row32 = row64.astype(np.float32)
+        row32: NDArray[np.float32] = np.asarray(row64, dtype=np.float32)
         if use_bf16:
             row32 = _round_to_bf16_f32(row32)
 
