@@ -3,7 +3,9 @@
 <p>
   <a href="https://github.com/zuhalsicim/invaria/releases/latest"><img src="https://img.shields.io/github/v/release/zuhalsicim/invaria" alt="Latest Release"></a>
   <a href="https://zuhalsicimkaradavut.com/blackwell-atlas/"><img src="https://img.shields.io/badge/Interactive_Atlas-Blackwell_sm__120-0f766e" alt="Blackwell sm_120 Interactive Atlas"></a>
-  <a href="https://huggingface.co/datasets/ZuhalSicim/blackwell-sciml-precision-bench"><img src="https://img.shields.io/badge/HF_Dataset-9_Blackwell_Waves-f59e0b" alt="Hugging Face Dataset"></a>
+  <a href="https://invaria.zuhal.dev"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Finvaria.zuhal.dev%2Fbadge%2Fsilicon" alt="Cross-Silicon Atlas Live"></a>
+  <a href="https://huggingface.co/spaces/ZuhalSicim/invaria-cross-silicon-h200"><img src="https://img.shields.io/badge/HF_Space-ZeroGPU_H200_Lab-f59e0b" alt="Hugging Face ZeroGPU H200 Space"></a>
+  <a href="https://huggingface.co/datasets/ZuhalSicim/blackwell-sciml-precision-bench"><img src="https://img.shields.io/badge/HF_Dataset-11_Cross--Silicon_Waves-f59e0b" alt="Hugging Face Dataset"></a>
   <a href="https://zuhalsicimkaradavut.com/invaria/"><img src="https://img.shields.io/badge/Live%20Demo-invaria-1d4ed8" alt="Live Demo"></a>
   <a href="https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml"><img src="https://github.com/zuhalsicim/invaria/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://codecov.io/gh/zuhalsicim/invaria"><img src="https://codecov.io/gh/zuhalsicim/invaria/graph/badge.svg" alt="Codecov"></a>
