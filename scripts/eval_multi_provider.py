@@ -68,7 +68,7 @@ PROVIDERS: dict[str, ProviderSpec] = {
         name="groq",
         protocol="openai",
         env_var="GROQ_API_KEY",
-        default_model="llama-3.3-70b-versatile",
+        default_model="openai/gpt-oss-120b",
         base_url="https://api.groq.com/openai/v1/chat/completions",
     ),
     "cerebras": ProviderSpec(
@@ -247,6 +247,7 @@ def _call_provider(
         ).encode("utf-8")
         headers = {
             "Content-Type": "application/json",
+            "User-Agent": "invaria-eval/1.3.0",
             "x-goog-api-key": api_key,
         }
     else:
@@ -266,6 +267,7 @@ def _call_provider(
         ).encode("utf-8")
         headers = {
             "Content-Type": "application/json",
+            "User-Agent": "invaria-eval/1.3.0",
             "Authorization": f"Bearer {api_key}",
         }
 
