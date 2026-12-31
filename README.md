@@ -15,6 +15,8 @@
   <a href="https://codespaces.new/zuhalsicim/invaria"><img src="https://img.shields.io/badge/Open_in-GitHub_Codespaces-black?logo=github" alt="Open in GitHub Codespaces"></a>
 </p>
 
+[![M8ven Score](https://m8ven.ai/badge/mcp/zuhalsicim-invaria-fgyuzh?v=73f2ffa3b368f13629cfba8883f944d4)](https://m8ven.ai/mcp/zuhalsicim-invaria-fgyuzh?s=readme)
+
 <p align="center">
   <a href="https://zuhalsicimkaradavut.com/blackwell-atlas/"><img src="docs/invaria-hero.png" alt="Invaria v1.3.0: domain invariants, SimulationDAG, TF32/bf16 adjoint audits, and live Blackwell sm_120 Atlas" width="100%"></a>
 </p>
@@ -184,6 +186,8 @@ invaria mcp
 # Start the local FastAPI web interface and REST API
 invaria serve --host 127.0.0.1 --port 8000
 ```
+
+MCP `tools/list` includes explicit behavior annotations. Catalog tools (`list_gates`, `explain_gate`) only read metadata; execution tools (`run_gate`, `run_demo_suite`, `audit_manifest_toml`) are conservatively marked as potentially modifying or interacting with their environment and not guaranteed idempotent because registered plugins and optional VeriCore backends can execute outside the server. These annotations are hints, not a sandbox or authorization mechanism. The differential Python evaluator runs AST-validated code in-process; do not expose it as an untrusted multi-tenant code-execution service. See [SECURITY.md](SECURITY.md).
 
 Each recorded suite run stores `prev_hash` and `entry_hash = sha256(prev_hash | tenant_id | run_id | canonical_report_json)` so out-of-band edits to stored rows fail `ledger.verify_chain(tenant_id)`. Local runs use SQLite in WAL mode; multi-tenant server deployments use `sql/001_audit_ledger_rls.sql` on PostgreSQL 16 with `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY` scoped to `current_setting('app.tenant_id', true)`.
 

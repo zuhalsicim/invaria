@@ -19,9 +19,18 @@ from invaria.demo import run_demo_suite
 
 _DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 
+# Metadata queries never invoke gate handlers. Execution tools are deliberately
+# conservative: the extensible registry and optional VeriCore backend may run
+# caller/environment-supplied code outside this server. Hints are not guarantees.
 _TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "list_gates",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "List all registered scientific, physical, biomolecular, statistical, "
             "and agent/data safety verification gates."
@@ -43,6 +52,12 @@ _TOOL_DEFINITIONS: list[dict[str, Any]] = [
     },
     {
         "name": "explain_gate",
+        "annotations": {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
         "description": (
             "Explain a verification gate in plain English with key parameter defaults, "
             "passing/failing example payloads, and Python/TOML snippets (or omit gate_name "
@@ -63,6 +78,12 @@ _TOOL_DEFINITIONS: list[dict[str, Any]] = [
     },
     {
         "name": "run_gate",
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
         "description": "Execute a single Invaria verification gate with JSON parameters.",
         "inputSchema": {
             "type": "object",
@@ -84,6 +105,12 @@ _TOOL_DEFINITIONS: list[dict[str, Any]] = [
     },
     {
         "name": "run_demo_suite",
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
         "description": (
             "Execute a built-in 6-domain demonstration verification suite "
             "('passing' baseline, 'showcase_failures' silent-bug audit, or 'coupled' closed-loop)."
@@ -102,6 +129,12 @@ _TOOL_DEFINITIONS: list[dict[str, Any]] = [
     },
     {
         "name": "audit_manifest_toml",
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        },
         "description": "Parse and execute a declarative Invaria TOML suite manifest.",
         "inputSchema": {
             "type": "object",

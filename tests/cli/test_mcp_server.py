@@ -46,6 +46,55 @@ def test_mcp_initialize_notifications_ping_and_tools_list() -> None:
     }
 
 
+def test_mcp_tool_annotations_over_stdio(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "sys.stdin",
+        io.StringIO(
+            json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "initialize",
+                    "params": {"protocolVersion": "2025-03-26"},
+                }
+            )
+            + "\n"
+            + json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+            + "\n"
+        ),
+    )
+    stdout_buf = io.StringIO()
+    monkeypatch.setattr("sys.stdout", stdout_buf)
+
+    assert serve_stdio() == 0
+    init_resp, list_resp = (json.loads(line) for line in stdout_buf.getvalue().splitlines())
+    assert init_resp["result"]["protocolVersion"] == "2025-03-26"
+    tools = {tool["name"]: tool["annotations"] for tool in list_resp["result"]["tools"]}
+
+    assert set(tools) == {
+        "list_gates",
+        "explain_gate",
+        "run_gate",
+        "run_demo_suite",
+        "audit_manifest_toml",
+    }
+    for name in ("list_gates", "explain_gate"):
+        assert tools[name] == {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        }
+    for name in ("run_gate", "run_demo_suite", "audit_manifest_toml"):
+        assert tools[name] == {
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        }
+    assert all(type(value) is bool for hints in tools.values() for value in hints.values())
+
+
 def test_mcp_tools_call_roundtrips() -> None:
     gates_resp = handle_mcp_request(
         {
