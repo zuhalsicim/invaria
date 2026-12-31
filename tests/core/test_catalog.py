@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tomllib
@@ -136,7 +137,9 @@ def test_readme_copy_hygiene_zero_em_dashes_and_prose_exclamations() -> None:
     ):
         assert banned not in lower_text
     assert "## Scope and limits" in text
-    assert "!" not in text
+    # The Markdown image opener is syntax, not a prose exclamation.
+    prose = re.sub(r"(?<!\\)!(?=\[[^\]\n]*\]\([^)\n]+\))", "", text)
+    assert "!" not in prose
 
 
 def test_repo_wide_lf_zero_em_dash_and_zero_forbidden_repo_links() -> None:
