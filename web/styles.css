@@ -558,6 +558,7 @@ button.theme-btn {
 }
 
 .outcome-head {
+  margin-top: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -869,5 +870,15 @@ footer {
   .btn,
   .theme-btn {
     min-height: 36px;
+  }
+}
+
+@media (scripting: none) {
+  .top-nav-tools,
+  section[aria-labelledby="secSingleCheck"] > .panel,
+  section[aria-labelledby="secSuite"] > .panel,
+  .stack-panel,
+  button.qs-copy-btn {
+    display: none;
   }
 }

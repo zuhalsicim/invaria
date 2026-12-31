@@ -26,6 +26,29 @@ from invaria.core.runner import run_manifest, run_single_gate
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
+def test_public_page_identifies_invaria_and_its_author() -> None:
+    html = (REPO_ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    url = "https://zuhalsicimkaradavut.com/invaria/"
+    assert html.count('rel="canonical"') == 1
+    assert f'rel="canonical" href="{url}"' in html
+    assert f'property="og:url" content="{url}"' in html
+    assert 'href="https://zuhalsicimkaradavut.com/cv/"' in html
+    assert html.count("<h1>") == 1
+    schema = html.split('<script type="application/ld+json">', 1)[1].split("</script>", 1)[0]
+    page = json.loads(schema)
+    assert page["url"] == url
+    assert page["author"]["name"] == "Zuhal Karadavut"
+
+
+def test_landing_page_has_keyboard_access_to_examples() -> None:
+    html = (REPO_ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    assert "<noscript>" in html
+    assert 'role="tablist"' not in html
+    assert html.count('aria-pressed="true"') == 2
+    assert '<pre class="code-pre" tabindex="0">' in html
+    assert '<div class="table-wrap" tabindex="0">' in html
+
+
 def _load_build_web_module() -> Any:
     script_path = REPO_ROOT / "scripts" / "build_web.py"
     spec = importlib.util.spec_from_file_location("invaria_build_web", script_path)

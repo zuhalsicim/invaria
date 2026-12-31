@@ -445,7 +445,7 @@ function renderSingleGateResult(report, engineLabel, explicitPermalink) {
   const metricEntries = Object.entries(report.metrics || {});
   const metricsTable =
     metricEntries.length > 0
-      ? `<div class="table-wrap">
+      ? `<div class="table-wrap" tabindex="0">
            <table class="data-table">
              <thead><tr><th>Measured quantity</th><th>Value</th></tr></thead>
              <tbody>${metricEntries
@@ -986,6 +986,7 @@ function bindEvents() {
     state.activeDomainFilter = btn.getAttribute("data-domain") || "all";
     for (const el of document.querySelectorAll(".filter-btn")) {
       el.classList.toggle("active", el === btn);
+      el.setAttribute("aria-pressed", String(el === btn));
     }
     renderGateGrid();
   });
@@ -1018,6 +1019,7 @@ function bindEvents() {
       }
       for (const el of stackTabsEl.querySelectorAll(".stack-tab")) {
         el.classList.toggle("active", el === tab);
+        el.setAttribute("aria-pressed", String(el === tab));
       }
     });
   }

@@ -9,12 +9,55 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Invaria" />
-  <meta
-    name="description"
-    content="Interactive scientific note and Python package for catching silent numerical, physical, stereochemical, statistical, and SQL or sandbox failures when aggregate metrics pass."
-  />
+  <title>Invaria | Numerical checks in Python | Zuhal Karadavut</title>
+  <meta name="description" content="Try 22 Python checks for rounding errors, broken conservation laws and unreliable evaluations. Edit an input and run Invaria with NumPy in your browser." />
   <meta name="author" content="Zuhal Karadavut" />
-  <title>Invaria: Twenty-Two Checks for Silent Failures When Aggregate Metrics Pass | Zuhal Karadavut</title>
+  <link rel="canonical" href="https://zuhalsicimkaradavut.com/invaria/" />
+  <link rel="author" href="https://zuhalsicimkaradavut.com/" />
+  <link rel="describedby" type="text/plain" href="https://zuhalsicimkaradavut.com/llms.txt" title="Portfolio summary" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Invaria | Numerical checks in Python | Zuhal Karadavut" />
+  <meta property="og:url" content="https://zuhalsicimkaradavut.com/invaria/" />
+  <meta property="og:description" content="Try 22 Python checks for rounding errors, broken conservation laws and unreliable evaluations. Edit an input and run Invaria with NumPy in your browser." />
+  <meta property="og:image" content="https://zuhalsicimkaradavut.com/og/invaria.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Invaria by Zuhal Karadavut. Twenty-two numerical checks in Python." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image:alt" content="Invaria by Zuhal Karadavut. Twenty-two numerical checks in Python." />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      "@id": "https://zuhalsicimkaradavut.com/invaria/#page",
+      "url": "https://zuhalsicimkaradavut.com/invaria/",
+      "name": "Invaria | Numerical checks in Python | Zuhal Karadavut",
+      "description": "Try 22 Python checks for rounding errors, broken conservation laws and unreliable evaluations. Edit an input and run Invaria with NumPy in your browser.",
+      "inLanguage": "en",
+      "image": "https://zuhalsicimkaradavut.com/og/invaria.png",
+      "author": {
+        "@type": "Person",
+        "@id": "https://zuhalsicimkaradavut.com/#person",
+        "name": "Zuhal Karadavut",
+        "url": "https://zuhalsicimkaradavut.com/"
+      },
+      "isPartOf": {
+        "@type": "WebSite",
+        "@id": "https://zuhalsicimkaradavut.com/#website",
+        "url": "https://zuhalsicimkaradavut.com/",
+        "name": "Zuhal Karadavut"
+      },
+      "about": {
+        "@type": "SoftwareSourceCode",
+        "name": "Invaria",
+        "codeRepository": "https://github.com/zuhalsicim/invaria",
+        "programmingLanguage": [
+          "Python"
+        ]
+      }
+    }
+  </script>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
@@ -56,10 +99,9 @@
     </div>
     <h1>Twenty-Two Checks for Silent Failures When Aggregate Metrics Pass</h1>
     <p class="lede">
-      A solver or quantized model can pass standard test suites while losing small state updates to
-      float32 rounding, breaking heat conservation, inverting amino-acid chirality, or marking a
-      20-question evaluation green without enough statistical power. Pick any check below, edit its
-      input JSON, and run the real Python and NumPy package in your browser through WebAssembly.
+      A heat solver can report a small average error while losing energy. I built Invaria to
+      test the conditions that an average can hide. Pick one of 22 checks, edit its input and
+      run the Python and NumPy code in your browser.
     </p>
 
     <div class="link-strip">
@@ -93,8 +135,15 @@
         target="_blank"
         rel="noopener noreferrer"
       >All Projects</a>
+      <a class="link-pill" href="https://zuhalsicimkaradavut.com/cv/">Zuhal’s CV</a>
     </div>
 
+    <noscript>
+      <p>
+        The browser checks need JavaScript. You can still read about the four outcomes below
+        or try the <a href="#secUsage">Python and command line examples</a> locally.
+      </p>
+    </noscript>
     <div id="runtimeBanner" class="runtime-banner" hidden></div>
 
     <section aria-labelledby="secSingleCheck">
@@ -160,7 +209,7 @@
                 <button id="btnCopySnippet" class="btn btn-small" type="button">Copy Python</button>
               </div>
             </div>
-            <pre class="code-pre"><code id="pgSnippetCode">import invaria</code></pre>
+            <pre class="code-pre" tabindex="0"><code id="pgSnippetCode">import invaria</code></pre>
           </div>
         </div>
       </div>
@@ -177,10 +226,10 @@
 
       <div class="outcome-grid">
         <article class="outcome-card">
-          <div class="outcome-head">
+          <h3 class="outcome-head">
             <span class="tag tag-PASS">PASS</span>
             <span class="mono-muted">exit 0</span>
-          </div>
+          </h3>
           <p>
             The measured invariant holds within the configured numerical, physical, stereochemical,
             or statistical tolerance.
@@ -188,10 +237,10 @@
         </article>
 
         <article class="outcome-card">
-          <div class="outcome-head">
+          <h3 class="outcome-head">
             <span class="tag tag-HOLD">HOLD</span>
             <span class="mono-muted">exit 2</span>
-          </div>
+          </h3>
           <p>
             A borderline practical effect size appeared, or a runtime fallback to an exact solver
             intercepted a surrogate conservation breach.
@@ -199,10 +248,10 @@
         </article>
 
         <article class="outcome-card">
-          <div class="outcome-head">
+          <h3 class="outcome-head">
             <span class="tag tag-INSUFFICIENT_POWER">INSUFFICIENT_POWER</span>
             <span class="mono-muted">exit 2</span>
-          </div>
+          </h3>
           <p>
             The paired sample count or observation window lacks statistical power to rule out the
             target regression size.
@@ -210,10 +259,10 @@
         </article>
 
         <article class="outcome-card">
-          <div class="outcome-head">
+          <h3 class="outcome-head">
             <span class="tag tag-FAIL">FAIL</span>
             <span class="mono-muted">exit 2</span>
-          </div>
+          </h3>
           <p>
             The invariant broke, with measured drift, the violated threshold, and a concrete fix
             note.
@@ -295,24 +344,24 @@
           </div>
         </details>
 
-        <div id="domainFilters" class="toolbar" role="tablist" aria-label="Domain filter">
-          <button type="button" class="btn filter-btn active" data-domain="all">
+        <div id="domainFilters" class="toolbar" role="group" aria-label="Domain filter">
+          <button type="button" class="btn filter-btn active" aria-pressed="true" data-domain="all">
             All domains
           </button>
-          <button type="button" class="btn filter-btn" data-domain="precision">Precision</button>
-          <button type="button" class="btn filter-btn" data-domain="physics_sim">
+          <button type="button" class="btn filter-btn" aria-pressed="false" data-domain="precision">Precision</button>
+          <button type="button" class="btn filter-btn" aria-pressed="false" data-domain="physics_sim">
             Physics &amp; Simulation
           </button>
-          <button type="button" class="btn filter-btn" data-domain="geometry_quantum">
+          <button type="button" class="btn filter-btn" aria-pressed="false" data-domain="geometry_quantum">
             Geometry, Optics &amp; Quantum
           </button>
-          <button type="button" class="btn filter-btn" data-domain="bio_imaging">
+          <button type="button" class="btn filter-btn" aria-pressed="false" data-domain="bio_imaging">
             Biomolecular Geometry
           </button>
-          <button type="button" class="btn filter-btn" data-domain="stats_eval">
+          <button type="button" class="btn filter-btn" aria-pressed="false" data-domain="stats_eval">
             Statistical Power
           </button>
-          <button type="button" class="btn filter-btn" data-domain="agent_data_safety">
+          <button type="button" class="btn filter-btn" aria-pressed="false" data-domain="agent_data_safety">
             Sandbox &amp; SQL Parity
           </button>
         </div>
@@ -320,7 +369,7 @@
         <div id="gateGrid" class="check-grid"></div>
 
         <h3>SQLite SHA-256 hash-chained run log</h3>
-        <div class="table-wrap">
+        <div class="table-wrap" tabindex="0">
           <table class="data-table">
             <thead>
               <tr>
@@ -352,24 +401,24 @@
           <span class="stack-title">Drop-in adapter recipes</span>
           <button id="btnCopyStackRecipe" class="btn btn-small" type="button">Copy snippet</button>
         </div>
-        <div id="stackTabs" class="toolbar" role="tablist" aria-label="Ecosystem stack recipes">
-          <button type="button" class="btn stack-tab active" data-stack="tesseract">
+        <div id="stackTabs" class="toolbar" role="group" aria-label="Ecosystem stack recipes">
+          <button type="button" class="btn stack-tab active" aria-pressed="true" data-stack="tesseract">
             Tesseract / JAX
           </button>
-          <button type="button" class="btn stack-tab" data-stack="warp_genesis">
+          <button type="button" class="btn stack-tab" aria-pressed="false" data-stack="warp_genesis">
             Warp / PyTorch / Genesis
           </button>
-          <button type="button" class="btn stack-tab" data-stack="pymc">
+          <button type="button" class="btn stack-tab" aria-pressed="false" data-stack="pymc">
             PyMC / ArviZ
           </button>
-          <button type="button" class="btn stack-tab" data-stack="evals">
+          <button type="button" class="btn stack-tab" aria-pressed="false" data-stack="evals">
             Inspect AI / lm-eval / RL
           </button>
-          <button type="button" class="btn stack-tab" data-stack="arrow_vericore">
+          <button type="button" class="btn stack-tab" aria-pressed="false" data-stack="arrow_vericore">
             Arrow / Lyapunov + Lean 4
           </button>
         </div>
-        <pre class="code-pre"><code id="stackRecipeCode"></code></pre>
+        <pre class="code-pre" tabindex="0"><code id="stackRecipeCode"></code></pre>
       </div>
 
       <div class="quickstart-grid">
@@ -382,7 +431,7 @@
               data-copy-target="qsInstallCode"
             >Copy</button>
           </div>
-          <pre class="code-pre"><code id="qsInstallCode">pip install https://github.com/zuhalsicim/invaria/releases/download/v1.3.0/invaria-1.3.0-py3-none-any.whl</code></pre>
+          <pre class="code-pre" tabindex="0"><code id="qsInstallCode">pip install https://github.com/zuhalsicim/invaria/releases/download/v1.3.0/invaria-1.3.0-py3-none-any.whl</code></pre>
         </article>
 
         <article class="code-card">
@@ -394,7 +443,7 @@
               data-copy-target="qsPythonCode"
             >Copy</button>
           </div>
-          <pre class="code-pre"><code id="qsPythonCode">import invaria
+          <pre class="code-pre" tabindex="0"><code id="qsPythonCode">import invaria
 
 report = invaria.check("precision.float32_stagnation", base_offset=288.15)
 print(report.verdict.value, report.summary)</code></pre>
@@ -409,7 +458,7 @@ print(report.verdict.value, report.summary)</code></pre>
               data-copy-target="qsCliCode"
             >Copy</button>
           </div>
-          <pre class="code-pre"><code id="qsCliCode">invaria init --preset minimal --output invaria.toml
+          <pre class="code-pre" tabindex="0"><code id="qsCliCode">invaria init --preset minimal --output invaria.toml
 invaria explain float32_stagnation
 invaria run invaria.toml --format sarif --output invaria.sarif</code></pre>
         </article>
@@ -423,7 +472,7 @@ invaria run invaria.toml --format sarif --output invaria.sarif</code></pre>
               data-copy-target="qsActionCode"
             >Copy</button>
           </div>
-          <pre class="code-pre"><code id="qsActionCode">- name: Run Invaria checks
+          <pre class="code-pre" tabindex="0"><code id="qsActionCode">- name: Run Invaria checks
   uses: zuhalsicim/invaria@v1.3.0
   with:
     manifest: examples/invaria.toml
